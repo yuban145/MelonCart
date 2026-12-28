@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         瓜车 · MelonCart
-// @version      1.0.0
+// @version      1.0.1
 // @namespace    local.meloncart
 // @description  本地购物清单、日元换算与 CSV 导出
 // @match        https://www.melonbooks.co.jp/*
@@ -76,7 +76,8 @@ function render(){
  for(const [b,p] of buttons){
  if(!b.isConnected){buttons.delete(b);continue}
  const saved=state.cart?.[p.id];
- const label=(saved?'✓ 已加入':'＋ 瓜车')+(rate()&&p.price!=null?' · '+money(saved?saved.price??p.price:p.price):'');
+ const detail=b.classList.contains('meloncart-detail');
+ const label=(saved?(detail?'✓ 已加入瓜车':'✓ 已加入'):(detail?'＋ 加入瓜车':'＋ 瓜车'))+(rate()&&p.price!=null?' · '+money(saved?saved.price??p.price:p.price):'');
  if(b.textContent!==label)b.textContent=label;
  b.style.background=saved?'#056854':'#edfaf3';b.style.color=saved?'white':'#056854';
  }
@@ -149,7 +150,8 @@ $('#csv').onclick=()=>{
 };
 function scan(){
  for(const box of document.querySelectorAll('.item-meta,.item-page .item-header')){
- if(box.querySelector('.meloncart-add'))continue;
+ const page=box.matches('.item-header')?box.closest('.item-page'):null;
+ if(page?page.querySelector('.meloncart-detail'):box.querySelector('.meloncart-add'))continue;
  const p=product(box);if(!p)continue;
  const b=document.createElement('button');b.type='button';b.className='meloncart-add';
  b.style.cssText='display:block;position:relative;z-index:3;max-width:100%;cursor:pointer;font:bold 12px/1.4 sans-serif;padding:6px 9px;border-radius:9px;border:1px solid #79b79e;margin:5px 0;height:auto;white-space:normal';
@@ -158,6 +160,18 @@ function scan(){
  await change(s=>s.cart[p.id]??={...p,qty:1,time:Date.now()});
  };
  buttons.set(b,p);
+ if(page){
+ const cart=page.querySelector('#cart_anchor');
+ const buy=cart?.querySelector('#oneclick-item-cart')||[...(cart?.querySelectorAll('.btn-cart')||[])].pop();
+ const delivery=page.querySelector('.delivery-accordion');
+ b.classList.add('meloncart-detail');
+ b.style.cssText+=';box-sizing:border-box;width:100%;min-height:50px;margin:8px 0 0;border-radius:6px;font-size:15px;text-align:center';
+ if(buy)buy.after(b);
+ else if(cart&&cart.getClientRects().length)cart.append(b);
+ else if(delivery){b.style.margin='8px 0';delivery.before(b)}
+ else box.append(b);
+ continue;
+ }
  const anchor=box.querySelector('.item-price');if(anchor)anchor.after(b);else box.append(b);
  }
  render();
