@@ -1,0 +1,6 @@
+{
+ "manifest_version":3,"name":"瓜车 · MelonCart","version":"1.0.0",
+ "description":"Melonbooks 本地选购清单，日元换算与 CSV 导出。",
+ "permissions":["storage"],
+ "content_scripts":[{"matches":["https://www.melonbooks.co.jp/*"],"js":["cart.js"],"run_at":"document_idle"}]
+}

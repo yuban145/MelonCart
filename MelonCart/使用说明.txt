@@ -1,0 +1,14 @@
+﻿瓜车 MelonCart 1.0
+
+Chrome 打开 chrome://extensions/，Edge 打开 edge://extensions/。
+打开开发者模式，点“加载已解压的扩展程序”，选择包含 manifest.json 和 cart.js 的 MelonCart 文件夹。请保留该文件夹。
+刷新 https://www.melonbooks.co.jp/ 。脚本版和扩展版任选其一，两者存储独立。
+
+在列表或详情点“＋ 瓜车”，再次点击已加入商品可打开清单。在右下角打开瓜车，用减号、加号改数量，点单价可修正或补价，× 移除。
+同一编号仅保留首次加入时的商品信息，网站价格和库存变动不会自动同步。插件不操作官方购物车。金额不含运费、税外附加费或代购费用。
+复制清单可用于发给代购，若剪贴板不可用则下载 TXT。导出 CSV 可用 Excel 打开。日文乱码时选择 UTF-8 导入。
+打开页面后自动获取汇率，可见页面每五分钟检查更新。默认人民币，支持港币、新台币、美元。手动汇率按每 100 日元填写，再点手动并留空确认即可恢复自动。
+Coinbase 提供参考汇率，备用 ExchangeRate-API 按日更新。两者均失败时保留已有缓存或提示手动输入。实际扣款以结算机构为准。
+https://api.coinbase.com/v2/exchange-rates?currency=JPY
+https://www.exchangerate-api.com/
+清单保存在当前浏览器扩展本地存储中。汇率请求不附加商品清单。卸载前请导出留存。
