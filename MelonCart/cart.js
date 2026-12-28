@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         瓜车 · MelonCart
-// @version      1.0.1
+// @version      1.0.2
 // @namespace    local.meloncart
 // @description  本地购物清单、日元换算与 CSV 导出
 // @match        https://www.melonbooks.co.jp/*
@@ -52,7 +52,11 @@ root.innerHTML=`<style>
 section{width:min(408px,94vw);max-height:86vh;display:flex;flex-direction:column;background:white;border-radius:20px;box-shadow:0 12px 54px #132b2840;border:1px solid #dae7e1;overflow:hidden}
 [hidden]{display:none!important}header,footer{padding:16px 18px}header{background:#eff8f2}h2{font-size:19px;margin:0}small,#source{font-size:12px;color:#597169}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
 .row{display:flex;align-items:center;gap:7px}.grow{flex:1;min-width:0;overflow-wrap:anywhere}#fx{margin:12px 0 5px}#fx button,select{padding:5px 7px}main{overflow:auto;overscroll-behavior:contain;padding:0 18px}article{padding:15px 0;border-bottom:1px solid #e3ebe6;align-items:flex-start!important}img{width:58px;max-height:84px;object-fit:contain;border-radius:5px}article button{padding:2px 8px}article .row{margin-top:7px}footer{border-top:1px solid #e3ebe6}#total{font-size:20px;color:var(--green)}#actions{margin-top:14px}#actions button{flex:1}#notice{color:#9d4a14;font-size:12px}p{text-align:center;padding:26px 0}#source a{text-decoration:underline}
-@media(max-width:500px){:host{right:3vw;bottom:12px}}
+section{max-height:min(86dvh,var(--room,86vh));overflow:auto;overscroll-behavior:contain}
+header,footer{flex:none}main{min-height:90px}
+#fx{flex-wrap:wrap}#quote{min-width:105px}
+@media(max-width:500px){:host{right:3vw;bottom:12px}header,footer{padding:10px 12px}main{padding:0 12px}article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:68px}}
+@media(max-width:1500px){#toggle{padding:0;width:54px;height:54px;justify-content:center;font-size:0;gap:0}#count{position:absolute;right:-3px;top:-3px;font-size:12px;padding:1px 6px}}
 </style>
 <button id="toggle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg>瓜车 <span id="count"></span></button>
 <section hidden><header><div class="row"><h2 class="grow">瓜车 <small> / MelonCart</small></h2><button id="close" aria-label="收起">✕</button></div>
@@ -60,9 +64,61 @@ section{width:min(408px,94vw);max-height:86vh;display:flex;flex-direction:column
 <main></main><footer><div id="notice" role="status"></div><div class="row"><b class="grow" id="summary"></b><strong id="total"></strong></div><small>仅计已知商品金额 · 不含运费及代购费</small>
 <div class="row" id="actions"><button id="copy">复制清单</button><button id="csv" class="primary">导出 CSV</button></div></footer></section>`;
 const $=s=>root.querySelector(s), buttons=new Map();
+$('#toggle').setAttribute('aria-label','打开瓜车');
+$('#toggle').title='打开瓜车';
+// Keep the launcher clear of the store's fixed controls and purchase rows.
+let frame=0;
+function layout(){
+ frame=0;
+ const h=document.documentElement.clientHeight, w=document.documentElement.clientWidth;
+ const inline=document.querySelector('.meloncart-view');
+ const narrow=inline&&w<=1340;
+ if(inline)inline.style.display=narrow?'block':'none';
+ const rects=selector=>[...document.querySelectorAll(selector)].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.bottom>0&&r.top<h);
+ const cookie=rects('#cookie_agree')[0];
+ if(narrow){
+ const fabs=rects('.general-fab-btn');
+ for(const btn of [document.querySelector('.meloncart-detail'),inline]){
+ if(!btn)continue;
+ const r=btn.getBoundingClientRect();
+ const fab=fabs.find(a=>a.top<r.bottom+4&&a.bottom>r.top-4&&a.left>r.left+180);
+ btn.style.width=fab?'min(100%, '+Math.floor(fab.left-r.left-8)+'px)':'100%';
+ }
+ }else if(inline){
+ const add=document.querySelector('.meloncart-detail');
+ if(add)add.style.width='100%';
+ }
+ const bottom=Math.max(12,cookie?h-cookie.top+10:0);
+ let y=bottom;
+ const collapsed=$('section').hidden;
+ const inPurchase=narrow&&rects('#cart_anchor,.accordion-group,.item-favorite,.meloncart-view').length>0;
+ host.style.visibility=collapsed&&inPurchase?'hidden':'visible';
+ if(collapsed&&!inPurchase){
+ const {width,height}=host.getBoundingClientRect();
+ const right=w-parseFloat(getComputedStyle(host).right);
+ const blocks=rects('.general-fab-btn,#cart_anchor .btn-cart,.available_coupon-area,.quantity-selector,.accordion-group,.item-favorite,.meloncart-add');
+ const hits=offset=>blocks.filter(r=>r.left<right+5&&r.right>right-width-5&&r.top<h-offset+6&&r.bottom>h-offset-height-6);
+ for(let n=0;n<blocks.length;n++){
+ const overlap=hits(y);if(!overlap.length)break;
+ const next=h-Math.min(...overlap.map(r=>r.top))+8;
+ if(next+height>h-48)break;
+ y=next;
+ }
+ }
+ host.style.bottom=y+'px';
+ host.style.setProperty('--room',Math.max(90,h-bottom-48)+'px');
+}
+function scheduleLayout(){if(!frame)frame=requestAnimationFrame(layout)}
+window.addEventListener('scroll',scheduleLayout,{passive:true});
+window.addEventListener('resize',scheduleLayout);
+const sizing=new ResizeObserver(scheduleLayout);
+sizing.observe(host);
+for(const el of document.querySelectorAll('#cookie_agree,.general-fab-btn,#cart_anchor'))sizing.observe(el);
 function render(){
  const rows=items(),n=rows.reduce((s,r)=>s+r.qty,0),sum=rows.reduce((s,r)=>s+r.price*r.qty,0),missing=rows.filter(r=>r.price==null).length;
  $('#count').textContent=n;
+ const view=document.querySelector('.meloncart-view');
+ if(view)view.textContent='查看瓜车 · '+n+' 件';
  $('select').value=currency();
  $('#quote').textContent=rate()?'100 日元 ≈ '+(100*rate()).toFixed(4):'暂无汇率';
  const fx=state.fx;
@@ -109,7 +165,7 @@ async function refresh(force=false){
  }
  busy=false;render();
 }
-function openCart(show=true){$('section').hidden=!show;$('#toggle').hidden=show;if(show)refresh()}
+function openCart(show=true){$('section').hidden=!show;$('#toggle').hidden=show;layout();if(show)refresh()}
 $('#toggle').onclick=()=>openCart();$('#close').onclick=()=>openCart(false);
 $('#refresh').onclick=()=>refresh(true);
 $('select').onchange=e=>{const u=e.target.value;change(s=>s.unit=u)};
@@ -170,6 +226,12 @@ function scan(){
  else if(cart&&cart.getClientRects().length)cart.append(b);
  else if(delivery){b.style.margin='8px 0';delivery.before(b)}
  else box.append(b);
+ const view=document.createElement('button');
+ view.type='button';view.className='meloncart-view';
+ view.style.cssText='display:none;width:100%;box-sizing:border-box;min-height:44px;margin:8px 0 0;border:0;border-radius:6px;background:#056854;color:white;font:bold 14px/1.4 sans-serif;cursor:pointer;text-align:center';
+ view.onclick=e=>{e.stopPropagation();openCart()};
+ b.after(view);
+ scheduleLayout();
  continue;
  }
  const anchor=box.querySelector('.item-price');if(anchor)anchor.after(b);else box.append(b);
@@ -177,6 +239,7 @@ function scan(){
  render();
 }
 scan();refresh();
+layout();
 let timer;
 new MutationObserver(ms=>{
  if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches('.item-meta,.item-header')||n.querySelector('.item-meta,.item-header'))))){
