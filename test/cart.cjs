@@ -5,13 +5,13 @@ const run=async(gm)=>{
  const db={melonCart1:{cart:{'123':{id:'123',title:'旧清单',qty:1,price:1100,time:1}}}};
  const pages=[],listeners=[];
  let csv,copy,promptText;
- async function visit(url,body){
+ async function visit(url,body,language='zh-CN'){
  const {window:w}=new JSDOM('<body>'+body+'</body>',{url,runScripts:'outside-only',pretendToBeVisual:true});
  pages.push(w);
  let root;
  const attach=w.Element.prototype.attachShadow;
  w.Element.prototype.attachShadow=function(o){root=attach.call(this,o);return root};
- Object.defineProperty(w.navigator,'language',{value:'zh-CN',configurable:true});
+ Object.defineProperty(w.navigator,'language',{value:language,configurable:true});
  w.navigator.clipboard={writeText:async s=>{copy=s}};
  w.prompt=msg=>{promptText=msg;return null};
  w.ResizeObserver=class {observe(){}};
@@ -48,6 +48,7 @@ const run=async(gm)=>{
  for(const [lang,summary,header,shop,added,subtotal,manual] of [
  ['en','4 items','Item ID','Toranoana','Added to MelonCart','Subtotal','100 JPY'],
  ['ja','4 点','商品番号','とらのあな','メロンカートに追加済み','小計','100 円'],
+ ['zh-Hant','4 件','商品編號','虎之穴','已加入瓜車','已知金額合計','100 日圓'],
  ['zh','4 件','商品编号','虎之穴','已加入瓜车','已知合计','100 日元']]){
  select.value=lang; select.dispatchEvent(new booth.w.Event('change'));await wait();
  assert.equal(tora.root.querySelector('#summary').textContent,summary+' · ¥5,250');
@@ -60,16 +61,28 @@ const run=async(gm)=>{
  const out=await csv.text();
  assert.ok(out.startsWith('"'+header+'"')&&out.includes(shop));
  assert.equal(out.split('\r\n')[0].split(',').length,16);
- const reload=await visit('https://www.melonbooks.co.jp/','');
+ const reload=await visit('https://www.melonbooks.co.jp/','','zh-HK');
  assert.equal(reload.root.querySelector('#language').value,lang);
  }
  select.value='auto';select.dispatchEvent(new booth.w.Event('change'));await wait();
- for(const [browser,label] of [['ja-JP','CSV 出力'],['zh-TW','导出 CSV'],['fr-FR','Export CSV']]){
+ for(const [browser,label] of [['ja-JP','CSV 出力'],['zh-TW','匯出 CSV'],['zh-HK','匯出 CSV'],['zh-Hant','匯出 CSV'],['zh-Hant-HK','匯出 CSV'],['zh-MO','匯出 CSV'],['zh-Hans','导出 CSV'],['zh-CN','导出 CSV'],['zh-SG','导出 CSV'],['fr-FR','Export CSV']]){
  Object.defineProperty(booth.w.navigator,'language',{value:browser,configurable:true});
  booth.w.dispatchEvent(new booth.w.Event('languagechange'));
  assert.equal(booth.root.querySelector('#csv').textContent,label);
  }
- console.log('zh/en/ja, browser fallback, cart state, copy and CSV PASS');
+ for(const tag of ['zh-TW','zh-HK']){
+ const {root,buttons}=await visit('https://www.melonbooks.co.jp/','<div class="item-meta"><a href="/detail/detail.php?product_id='+(tag==='zh-TW'?890:891)+'"><span class="product_title">本</span></a></div>',tag);
+ assert.equal(root.host.lang,tag);
+ assert.equal(root.querySelector('#language').value,'auto');
+ assert.equal(root.querySelector('h2').textContent,'瓜車');
+ assert.equal(root.querySelector('#copy').textContent,'複製清單');
+ assert.equal(buttons[0].textContent,'＋ 瓜車');
+ buttons[0].click();await wait();
+ assert.ok(root.querySelector('#notice').textContent.includes('補上價格'));
+ root.querySelector('#csv').click();
+ assert.ok((await csv.text()).includes('商品連結'));
+ }
+ console.log('zh/zh-Hant/en/ja, browser fallback, cart state, copy and CSV PASS');
  console.log(gm?'userscript':'extension','PASS');
  }finally{pages.forEach(w=>w.close())}
 };

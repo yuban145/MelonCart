@@ -3,9 +3,13 @@
 // @name:en      MelonCart
 // @name:ja      メロンカート · MelonCart
 // @name:zh-CN   瓜车 · MelonCart
+// @name:zh-TW   瓜車 · MelonCart
+// @name:zh-HK   瓜車 · MelonCart
+// @description:zh-TW  跨站購物清單、日圓換算與 CSV 匯出。
+// @description:zh-HK  跨站購物清單、日圓換算與 CSV 匯出。
 // @description:en  Cross-store shopping list, yen conversion and CSV export.
 // @description:ja  ショップ横断の買い物リスト、円からの通貨換算、CSV 出力。
-// @version      1.2.0
+// @version      1.3.0
 // @namespace    local.meloncart
 // @description  本地购物清单、日元换算与 CSV 导出
 // @match        https://www.melonbooks.co.jp/*
@@ -63,68 +67,79 @@ async function persist(previous,next){
  }else await chrome.storage.local.set(updates);
 }
 let state=await read(),busy=false,failed=false;
-// Shared by the MV3 content script and userscript. Columns: zh, en, ja.
-const languages=['zh','en','ja'];
+// Shared by the MV3 content script and userscript. Columns: zh, en, ja, zh-Hant.
+const languages=['zh','en','ja','zh-Hant'];
 const messages={
- brand:['瓜车','MelonCart','メロンカート'],
- auto:['跟随浏览器','Browser default','ブラウザーに合わせる'],
- language:['界面语言','Language','表示言語'],
- open:['打开瓜车','Open MelonCart','メロンカートを開く'],
- view:['查看瓜车','View cart','カートを見る'],
- close:['收起','Close','閉じる'],
- unit:['换算币种','Currency','換算先通貨'],
- manual:['手动','Manual','手動'],
- refresh:['刷新','Refresh','更新'],
- quote:['100 日元','100 JPY','100 円'],
- noRate:['暂无汇率','No rate','レート未取得'],
- pending:['待换算','No rate','換算待ち'],
- custom:['手动汇率 · 点击手动并留空可恢复自动','Manual rate · Select Manual and clear the value to restore automatic rates.','手動レート · 「手動」で入力欄を空にすると自動取得に戻ります。'],
- loading:['更新中…','Updating…','更新中…'],
- failed:['更新失败','Update failed','更新失敗'],
- cache:['缓存','Cached','キャッシュ'],
- daily:['日汇率','daily rate','日次レート'],
- fetched:['获取于','retrieved','取得日時'],
- enter:['可手动输入汇率','Enter a rate manually','レートを手動で入力できます'],
- count:['{n} 件','{n} items','{n} 点'],
- one:['1 件','1 item','1 点'],
- missing:['{n} 款缺价，点击「补价」填写，当前未计入合计。','Missing prices: {n}. Select “Set price” to include them in the total.','価格未入力の商品が {n} 種類あります。「価格入力」で合計に含められます。'],
- foot:['仅计已知商品金额 · 不含运费及代购费','Priced items only. Shipping and proxy fees excluded.','価格入力済みの商品のみ。送料・代行手数料は含みません。'],
- price:['修改日元单价','Edit unit price in yen','円単価を変更'],
- setPrice:['补价','Set price','価格入力'],
- minus:['减少数量','Decrease quantity','数量を減らす'],
- plus:['增加数量','Increase quantity','数量を増やす'],
- remove:['移除','Remove','削除'],
- empty:['瓜车还是空的','Your cart is empty','カートは空です'],
- hint:['点击商品旁的「＋ 瓜车」即可加入','Use the + button next to a product to add it.','商品横の「＋ カート」で追加できます。'],
- choose:['选择规格','Choose variant','種類を選ぶ'],
- variant:['规格','Variant','種類'],
- added:['已加入瓜车','Added to MelonCart','メロンカートに追加済み'],
- saved:['已加入','Added','追加済み'],
- add:['加入瓜车','Add to MelonCart','メロンカートに追加'],
- short:['瓜车','Cart','カート'],
- ratePrompt:['100 日元等于多少 {unit}？留空恢复自动换算。','Enter the amount in {unit} for 100 JPY. Leave blank to restore automatic rates.','100 円あたりの金額（{unit}）を入力してください。空欄で自動取得に戻ります。'],
- rateError:['请输入大于零的数字','Enter a number greater than zero.','0 より大きい数値を入力してください。'],
- pricePrompt:['输入日元单价（整数）','Enter the unit price in whole yen.','単価を円単位の整数で入力してください。'],
- priceError:['请输入有效的日元整数','Enter a whole yen amount (0–999,999,999).','0〜999,999,999 の整数を入力してください。'],
- unpriced:['待补价','Price missing','価格未入力'],
- subtotal:['已知合计','Subtotal','小計'],
- copy:['复制清单','Copy list','リストをコピー'],
- copied:['已复制','Copied','コピー済み'],
- csv:['导出 CSV','Export CSV','CSV 出力'],
- tora:['虎之穴','Toranoana','とらのあな'],
+ brand:['瓜车','MelonCart','メロンカート','瓜車'],
+ auto:['跟随浏览器','Browser default','ブラウザーに合わせる','跟隨瀏覽器'],
+ language:['界面语言','Language','表示言語','介面語言'],
+ open:['打开瓜车','Open MelonCart','メロンカートを開く','開啟瓜車'],
+ view:['查看瓜车','View cart','カートを見る','查看瓜車'],
+ close:['收起','Close','閉じる','收合'],
+ unit:['换算币种','Currency','換算先通貨','換算幣別'],
+ manual:['手动','Manual','手動','手動'],
+ refresh:['刷新','Refresh','更新','更新'],
+ quote:['100 日元','100 JPY','100 円','100 日圓'],
+ noRate:['暂无汇率','No rate','レート未取得','暫無匯率'],
+ pending:['待换算','No rate','換算待ち','待換算'],
+ custom:['手动汇率 · 点击手动并留空可恢复自动','Manual rate · Select Manual and clear the value to restore automatic rates.','手動レート · 「手動」で入力欄を空にすると自動取得に戻ります。','手動匯率 · 點選「手動」後留空確認，即可恢復自動換算。'],
+ loading:['更新中…','Updating…','更新中…','更新中…'],
+ failed:['更新失败','Update failed','更新失敗','更新失敗'],
+ cache:['缓存','Cached','キャッシュ','快取'],
+ daily:['日汇率','daily rate','日次レート','每日匯率'],
+ fetched:['获取于','retrieved','取得日時','取得時間'],
+ enter:['可手动输入汇率','Enter a rate manually','レートを手動で入力できます','可手動輸入匯率'],
+ count:['{n} 件','{n} items','{n} 点','{n} 件'],
+ one:['1 件','1 item','1 点','1 件'],
+ missing:['{n} 款缺价，点击「补价」填写，当前未计入合计。','Missing prices: {n}. Select “Set price” to include them in the total.','価格未入力の商品が {n} 種類あります。「価格入力」で合計に含められます。','有 {n} 款商品尚未計入總額，請點選「補上價格」。'],
+ foot:['仅计已知商品金额 · 不含运费及代购费','Priced items only. Shipping and proxy fees excluded.','価格入力済みの商品のみ。送料・代行手数料は含みません。','僅計入已知價格的商品，不含運費及代購費。'],
+ price:['修改日元单价','Edit unit price in yen','円単価を変更','修改日圓單價'],
+ setPrice:['补价','Set price','価格入力','補上價格'],
+ minus:['减少数量','Decrease quantity','数量を減らす','減少數量'],
+ plus:['增加数量','Increase quantity','数量を増やす','增加數量'],
+ remove:['移除','Remove','削除','移除'],
+ empty:['瓜车还是空的','Your cart is empty','カートは空です','瓜車裡還沒有商品'],
+ hint:['点击商品旁的「＋ 瓜车」即可加入','Use the + button next to a product to add it.','商品横の「＋ カート」で追加できます。','點選商品旁的「＋ 瓜車」即可加入。'],
+ choose:['选择规格','Choose variant','種類を選ぶ','選擇規格'],
+ variant:['规格','Variant','種類','規格'],
+ added:['已加入瓜车','Added to MelonCart','メロンカートに追加済み','已加入瓜車'],
+ saved:['已加入','Added','追加済み','已加入'],
+ add:['加入瓜车','Add to MelonCart','メロンカートに追加','加入瓜車'],
+ short:['瓜车','Cart','カート','瓜車'],
+ ratePrompt:['100 日元等于多少 {unit}？留空恢复自动换算。','Enter the amount in {unit} for 100 JPY. Leave blank to restore automatic rates.','100 円あたりの金額（{unit}）を入力してください。空欄で自動取得に戻ります。','100 日圓可換算為多少 {unit}？留空確認即可恢復自動換算。'],
+ rateError:['请输入大于零的数字','Enter a number greater than zero.','0 より大きい数値を入力してください。','請輸入大於零的數字。'],
+ pricePrompt:['输入日元单价（整数）','Enter the unit price in whole yen.','単価を円単位の整数で入力してください。','請輸入日圓單價（整數）。'],
+ priceError:['请输入有效的日元整数','Enter a whole yen amount (0–999,999,999).','0〜999,999,999 の整数を入力してください。','請輸入 0 至 999,999,999 之間的整數。'],
+ unpriced:['待补价','Price missing','価格未入力','待補價格'],
+ subtotal:['已知合计','Subtotal','小計','已知金額合計'],
+ copy:['复制清单','Copy list','リストをコピー','複製清單'],
+ copied:['已复制','Copied','コピー済み','已複製'],
+ csv:['导出 CSV','Export CSV','CSV 出力','匯出 CSV'],
+ tora:['虎之穴','Toranoana','とらのあな','虎之穴'],
  columns:[
  '商品编号|名称|社团/出版社|作者|商品链接|日元单价|数量|日元小计|币种|每日元汇率|换算小计|封面链接|汇率来源|汇率时间|网站|规格',
  'Item ID|Title|Circle / Publisher|Author|Product URL|Unit price (JPY)|Quantity|Subtotal (JPY)|Currency|Rate per JPY|Converted subtotal|Cover URL|Rate source|Rate timestamp|Store|Variant',
- '商品番号|作品名|サークル／出版社|作家|商品URL|単価（円）|数量|小計（円）|通貨|1円あたりのレート|換算後小計|表紙URL|レート提供元|レート取得日時|ショップ|バリエーション']
+ '商品番号|作品名|サークル／出版社|作家|商品URL|単価（円）|数量|小計（円）|通貨|1円あたりのレート|換算後小計|表紙URL|レート提供元|レート取得日時|ショップ|バリエーション','商品編號|名稱|社團／出版社|作者|商品連結|日圓單價|數量|日圓小計|幣別|每日圓匯率|換算小計|封面連結|匯率來源|匯率時間|網站|規格']
 };
 function language(){
  if(languages.includes(state.language))return state.language;
- const browser=(navigator.language||'en').toLowerCase().split('-')[0];
- return languages.includes(browser)?browser:'en';
+ const [base,script]=(navigator.language||'en').toLowerCase().replaceAll('_','-').split('-');
+ if(base==='zh'){
+  if(script==='hant')return 'zh-Hant';
+  if(script==='hans')return 'zh';
+  return ['tw','hk','mo'].includes(script)?'zh-Hant':'zh';
+ }
+ return languages.includes(base)?base:'en';
 }
 const t=k=>messages[k][languages.indexOf(language())];
 const countLabel=n=>n===1?t('one'):t('count').replace('{n}',n);
-const locale=()=>({zh:'zh-CN',en:'en-US',ja:'ja-JP'})[language()];
+function locale(){
+ if(language()==='zh-Hant'){
+  const region=(navigator.language||'').match(/^zh(?:[-_]hant)?[-_](HK|MO)\b/i);
+  return region?'zh-'+region[1].toUpperCase():'zh-TW';
+ }
+ return {zh:'zh-CN',en:'en-US',ja:'ja-JP'}[language()];
+}
 const variantOf=r=>r.variantNumber?t('variant')+' '+r.variantNumber:r.variant||'';
 const items=()=>Object.values(state.cart||{}).sort((a,b)=>b.time-a.time);
 const txt=e=>e?.textContent.trim().replace(/\s+/g,' ')||'';
@@ -252,7 +267,7 @@ article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:72px}
 @media(max-width:1500px){#brand{display:none}}
 </style>
 <button id="toggle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg><span id="brand"></span><span id="count"></span></button>
-<section hidden><header><div class="row"><h2 class="grow"></h2><select id="language"><option value="auto"></option><option value="zh" lang="zh">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select><button id="close">✕</button></div>
+<section hidden><header><div class="row"><h2 class="grow"></h2><select id="language"><option value="auto"></option><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select><button id="close">✕</button></div>
 <div class="row" id="fx"><select id="currency">${['CNY','HKD','TWD','USD'].map(c=>'<option>'+c+'</option>').join('')}</select><b class="grow" id="quote"></b><button id="manual"></button><button id="refresh"></button></div><div id="source"></div></header>
 <main></main><footer><div id="notice" role="status"></div><div class="row"><b class="grow" id="summary"></b><strong id="total"></strong></div><small id="foot"></small>
 <div class="row" id="actions"><button id="copy"></button><button id="csv" class="primary"></button></div></footer></section>`;

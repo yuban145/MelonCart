@@ -1,6 +1,6 @@
 # 瓜车 MelonCart
 
-[简体中文](README.md) · **English** · [日本語](README.ja.md)
+[简体中文](README.md) · [繁體中文](README.zh-Hant.md) · **English** · [日本語](README.ja.md)
 
 Save items from Melonbooks, BOOTH, Toranoana and DLsite in one local list. Estimate your budget in a second currency, copy the list for a proxy buyer or export it to Excel or WPS. Each store handles its own checkout and shipping. MelonCart never places orders.
 
@@ -8,7 +8,7 @@ Save items from Melonbooks, BOOTH, Toranoana and DLsite in one local list. Estim
 
 ## Language
 
-In v1.2.0 and later, use the menu at the top right of the cart to choose **Browser default**, 简体中文, English or 日本語. Both editions follow the browser by default and fall back to English. Your choice is saved locally across all four stores. Prompts, copied lists and CSV headers follow the selected language. Product titles and the selected currency stay unchanged. Keep the entire `_locales/` directory when updating the extension.
+In v1.3.0 and later, use the menu at the top right of the cart to choose **Browser default**, 简体中文, 繁體中文, English or 日本語. Both editions follow the browser by default and fall back to English. In automatic mode, `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` use Traditional Chinese. `zh-CN`, `zh-SG` and `zh-Hans` use Simplified Chinese. A manual selection takes priority. Your choice is saved locally across all four stores. Prompts, copied lists and CSV headers follow the selected language. Product titles and the selected currency stay unchanged. Keep the entire `_locales/` directory when updating the extension.
 
 ## Installation and updates
 
