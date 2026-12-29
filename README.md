@@ -1,5 +1,7 @@
 # 瓜车 MelonCart
 
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md)
+
 把蜜瓜、BOOTH、虎之穴和 DLsite 的商品放进同一份本地清单。按日元标价估算预算，选好后可以复制给代购，或导出到 Excel / WPS。瓜车独立于官方购物车，不代为下单。
 
 **[下载 Chrome / Edge 扩展](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[下载油猴脚本](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [版本记录与附件](https://github.com/yuban145/MelonCart/releases)
