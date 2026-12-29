@@ -1,0 +1,10 @@
+{
+  "name": "meloncart",
+  "private": true,
+  "scripts": {
+    "test": "node test/cart.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

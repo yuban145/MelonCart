@@ -8,6 +8,10 @@ try {
     }
     node --check MelonCart/cart.js
     if ($LASTEXITCODE -ne 0) { throw 'JavaScript syntax check failed.' }
+    node --check MelonCart/rates.js
+    if ($LASTEXITCODE -ne 0) { throw 'Background script syntax check failed.' }
+    $patterns = [regex]::Matches($source, '(?m)^// @match\s+(\S+)') | ForEach-Object { $_.Groups[1].Value }
+    if (Compare-Object $patterns $manifest.content_scripts[0].matches) { throw 'Site patterns differ.' }
     New-Item -ItemType Directory -Force dist | Out-Null
     Copy-Item MelonCart/cart.js dist/MelonCart.user.js -Force
     Compress-Archive -Path MelonCart -DestinationPath dist/MelonCart.zip -Force

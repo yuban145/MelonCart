@@ -1,8 +1,26 @@
 # 瓜车 MelonCart
 
-在 [Melonbooks](https://www.melonbooks.co.jp/) 浏览商品时，把不同页面的本子放进同一份本地清单。按日元标价估算预算，选好后可以复制给代购，或导出到 Excel / WPS。瓜车独立于官方购物车，不代为下单。
+把蜜瓜、BOOTH、虎之穴和 DLsite 的商品放进同一份本地清单。按日元标价估算预算，选好后可以复制给代购，或导出到 Excel / WPS。瓜车独立于官方购物车，不代为下单。
 
 **[下载 Chrome / Edge 扩展](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[下载油猴脚本](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [版本记录与附件](https://github.com/yuban145/MelonCart/releases)
+
+## 支持范围
+
+| 网站 | 入口与选购方式 |
+| --- | --- |
+| [Melonbooks 蜜瓜](https://www.melonbooks.co.jp/) | 列表与详情页，沿用原有商品编号和清单 |
+| [BOOTH](https://booth.pm/ja/browse/漫画) | 漫画列表、作品详情、店铺子域名详情。标有起价的卡片先点「选择规格」，然后在对应版本下方加购 |
+| [虎之穴](https://ecs.toranoana.jp/tora/ec/) | 商品列表、社团页商品卡、详情页。编号和链接保留前导零。用表格软件导入时请把商品编号列指定为文本 |
+| [DLsite](https://www.dlsite.com/home/) | 同人区首页商品卡与作品详情，支持手机端 home-touch。取当前售价，不把限条件优惠券算入预算 |
+
+更新时请覆盖整个扩展目录（包括新文件 `rates.js`），重新加载并确认新增网站权限。油猴用户请在原脚本上更新并授权两个汇率域名。更新后刷新各个已打开的商店标签页。网站、规格会随清单一同复制或导出，实际付款和运费分店处理。
+
+### 跨站实现与验证
+
+- `shopProduct()` 识别 BOOTH 的 `.item-card` 和 `.variation-item`、虎之穴的 `.product-list-item-inn` 和 `.product-detail-cart-block`、DLsite 的 `.c-mediaBlock`、`.c-purchaseSide__main` 和 `.c-purchaseBox`。用各站商品路径生成链接，BOOTH 店铺商品统一指向主站商品页，DLsite 手机链接归一到桌面路径。
+- 蜜瓜沿用数字编号。新站用站点前缀加编号，BOOTH 多规格还附加规格 ID，页面缺少 ID 时使用规格顺序。单价相同且未标起价的 BOOTH 列表卡可能没有版本信息，需要指定版本时请从详情加入。库存与价格只记录加入时的数据，缺价请手动填写。
+- 真实页面测试使用 Chrome DevTools 注入和临时存储，检查了 BOOTH 漫画列表、[多规格商品](https://booth.pm/ja/items/5711720)、店铺详情、虎之穴社团列表和[商品页](https://ecs.toranoana.jp/tora/ec/item/040031359021/)、DLsite 首页和[折扣作品](https://www.dlsite.com/home/work/=/product_id/RJ01034407.html)。详情还用 390 × 844 的 iPhone UA 模拟。未覆盖所有语言、分区、登录状态或原生移动浏览器。
+- 可在代码仓库运行 `npm ci --ignore-scripts` 后执行 `npm test`。测试使用 jsdom 和模拟存储、汇率，覆盖两个发行版本的旧清单读取、不同站点同时添加、同一作品分规格、去重、删除、合计和 CSV 内容。正式安装权限和真实多标签同步尚未实测。
 
 ## 安装与使用
 
@@ -11,7 +29,7 @@
 - **Chrome / Edge**　解压上方的 `MelonCart.zip`。打开 `chrome://extensions/` 或 `edge://extensions/`，开启开发者模式，点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的 MelonCart 文件夹。安装后请保留该目录。更新时覆盖原目录并在扩展管理页重新加载。
 - **Tampermonkey**　下载 [MelonCart.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)。如果浏览器直接保存了文件，在 Tampermonkey 管理面板的「实用工具」中从文件导入，核对后安装。
 
-刷新蜜瓜页面，在列表页点击「＋ 瓜车」，或在详情页橙色购买按钮下方、配送方法上方点击「＋ 加入瓜车」。同一商品再次点击会打开清单，需要多本时用右下角面板中的加号。点日元单价可改价，点「补价」可填写未识别的价格。缺价商品计入件数，金额暂不计入合计。
+以蜜瓜为例，刷新页面，在列表页点击「＋ 瓜车」，或在详情页橙色购买按钮下方、配送方法上方点击「＋ 加入瓜车」。同一商品再次点击会打开清单，需要多本时用右下角面板中的加号。点日元单价可改价，点「补价」可填写未识别的价格。缺价商品计入件数，金额暂不计入合计。
 
 默认换算成人民币，也可选择港币、新台币、美元。代购指定汇率时，点「手动」输入 **100 日元**对应的金额。再次点「手动」并留空确认，即可恢复自动汇率。
 
@@ -19,9 +37,9 @@
 
 ## 实现方法
 
-扩展和油猴脚本共用 [cart.js](MelonCart/cart.js)。[manifest.json](MelonCart/manifest.json) 通过 Manifest V3 的 `content_scripts` 在 `https://www.melonbooks.co.jp/*` 页面空闲时运行脚本。油猴读取同一文件开头的元数据。整个流程不依赖自建后端或打包框架。
+扩展和油猴脚本共用 [cart.js](MelonCart/cart.js)。[manifest.json](MelonCart/manifest.json) 通过 Manifest V3 的 `content_scripts` 在上述四个网站的匹配页面空闲时运行脚本。油猴读取同一文件开头的元数据。整个流程不依赖自建后端或打包框架。
 
-### 1. 从已有页面读取商品
+### 1. 以蜜瓜为例，从已有页面读取商品
 
 `scan()` 查找商品容器，`product(box)` 根据容器类型提取信息。页面改版导致识别失效时，可以先对照这张表检查选择器。
 
@@ -40,9 +58,7 @@
 
 ### 2. 去重、持久化和多标签页同步
 
-存储键为 `melonCart1`。其中 `cart` 按编号保存标题、社团、作者、封面、单价、数量及加入时间，`unit` 保存币种，`manual` 保存各币种的手动汇率，`fx` 保存在线汇率和时间。
-
-每次修改调用 `change(fn)`，通过 Web Locks 获取同名锁，重新读取最新状态，再修改、写回并渲染。这样两个标签页同时添加不同商品时，后写入的页面会先读取前一次修改。相同编号只在首次添加时初始化数量。
+`melonCart1` 保留旧版清单和汇率设置。`change()` 在当前来源的 Web Lock 内重新读取状态，使用 `melonCartRow:` 加站点商品键单独保存每个发生变动的商品，读取时覆盖旧记录。删除时写入空值以免旧条目再次出现。扩展监听存储变动，油猴用 `melonCartUpdate` 作为更新通知。同源锁不能串行化不同域名的操作，跨站同时改同一行时以最后写入为准。
 
 | 环境 | 读写接口 | 同步接口 |
 | --- | --- | --- |
@@ -62,11 +78,11 @@
 
 「复制清单」使用 Clipboard API 写入名称、数量、社团、作者、金额、链接和合计。若剪贴板不可用，降级为下载 TXT。
 
-「导出 CSV」每款商品一行，共 14 列，包含商品编号、名称、社团/出版社、作者、商品链接、日元单价、数量、日元小计、币种、每日元汇率、换算小计、封面链接、汇率来源及时间。手动汇率没有在线时间戳。脚本对双引号做转义，对可能作为表格公式解析的前缀加单引号，写入 UTF-8 BOM，通过 Blob 在本地下载文件。
+「导出 CSV」每款商品一行，共 16 列，包含商品编号、名称、社团/出版社、作者、商品链接、日元单价、数量、日元小计、币种、每日元汇率、换算小计、封面链接、汇率来源、时间、网站及规格。手动汇率没有在线时间戳。脚本对双引号做转义，对可能作为表格公式解析的前缀加单引号，写入 UTF-8 BOM，通过 Blob 在本地下载文件。
 
 ## 数据与权限
 
-扩展仅声明 `storage` 权限和上述蜜瓜页面匹配范围。清单留在当前浏览器中，汇率请求只查询日元汇率，不携带清单或登录凭据。面板显示封面时，浏览器会向蜜瓜的图片 CDN 请求对应图片。卸载前请先导出，当前版本没有 CSV 导入功能。
+扩展申请 storage、四个商店的页面访问权限以及两处公开汇率接口的主机权限。扩展后台 [rates.js](MelonCart/rates.js) 只接受预设接口编号。油猴使用 GM_xmlhttpRequest。汇率查询不携带购物清单或登录凭据。封面来自对应网站的图片服务，某些页面可能限制跨站图片。卸载前请先导出，暂不支持导入。
 
 ## 本地构建与验证
 
