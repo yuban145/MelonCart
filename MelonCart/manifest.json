@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "瓜车 · MelonCart",
-  "version": "1.1.0",
-  "description": "Melonbooks、BOOTH、虎之穴和 DLsite 跨站选购清单，日元换算与 CSV 导出。",
+  "name": "__MSG_appName__",
+  "version": "1.2.0",
+  "description": "__MSG_appDescription__",
   "permissions": [
     "storage"
   ],
@@ -27,5 +27,6 @@
   "host_permissions": [
     "https://api.coinbase.com/*",
     "https://open.er-api.com/*"
-  ]
+  ],
+  "default_locale": "en"
 }

@@ -6,6 +6,10 @@
 
 **[下载 Chrome / Edge 扩展](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[下载油猴脚本](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [版本记录与附件](https://github.com/yuban145/MelonCart/releases)
 
+## 界面语言
+
+从 v1.2.0 起，扩展和油猴脚本都可以在瓜车面板右上角选择「跟随浏览器」、简体中文、English 或日本語。默认跟随浏览器，未匹配时使用英语。选择会保存在本地并在四站共用。复制清单、CSV 表头和提示同步切换，商品原名和币种保持不变。更新扩展时请保留完整的 `_locales/` 目录。
+
 ## 支持范围
 
 | 网站 | 入口与选购方式 |

@@ -6,6 +6,10 @@ Save items from Melonbooks, BOOTH, Toranoana and DLsite in one local list. Estim
 
 **[Chrome / Edge extension](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[Tampermonkey script](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [Releases](https://github.com/yuban145/MelonCart/releases)
 
+## Language
+
+In v1.2.0 and later, use the menu at the top right of the cart to choose **Browser default**, 简体中文, English or 日本語. Both editions follow the browser by default and fall back to English. Your choice is saved locally across all four stores. Prompts, copied lists and CSV headers follow the selected language. Product titles and the selected currency stay unchanged. Keep the entire `_locales/` directory when updating the extension.
+
 ## Installation and updates
 
 Choose one edition. The extension and userscript store their lists separately. Export a copy before switching editions or uninstalling. There is currently no import feature.
@@ -20,13 +24,13 @@ Refresh any store tabs that were already open.
 | Store | Supported pages and tips |
 | --- | --- |
 | [Melonbooks](https://www.melonbooks.co.jp/) | Listings and product pages. Existing Melonbooks IDs and saved items carry over. |
-| [BOOTH](https://booth.pm/ja/browse/漫画) | Manga listings, item pages and shop subdomains. For a starting price, click **选择规格** (Choose a variant), then add the version you want. Even when all variants cost the same, use the detail page to specify one. |
+| [BOOTH](https://booth.pm/ja/browse/漫画) | Manga listings, item pages and shop subdomains. For a starting price, click **Choose variant**, then add the version you want. Even when all variants cost the same, use the detail page to specify one. |
 | [Toranoana](https://ecs.toranoana.jp/tora/ec/) | Listings, circle pages and product pages. IDs and links retain leading zeros. Import the ID column as text in spreadsheet software. |
 | [DLsite](https://www.dlsite.com/home/) | Product cards on the doujin homepage and work pages, including mobile `home-touch`. The price reflects the current sale, excluding conditional coupons. |
 
-The interface uses Chinese labels. On Melonbooks, click **＋ 瓜车** on a card or **＋ 加入瓜车** below the orange purchase button and above the shipping options. Click the same item again to open your list. Use **+** to increase the quantity. Click a yen price to edit it or **补价** to fill in a missing price. Unpriced items count toward the quantity but contribute nothing to the total. Check availability and current prices before paying.
+On Melonbooks, click **＋ Cart** on a card or **＋ Add to MelonCart** below the orange purchase button and above the shipping options. Click the same item again to open your list. Use **+** to increase the quantity. Click a yen price to edit it or **Set price** to fill in a missing price. Unpriced items count toward the quantity but contribute nothing to the total. Check availability and current prices before paying.
 
-The default currency is CNY. HKD, TWD and USD are also available. If your proxy buyer quotes a rate, click **手动** (Manual) and enter the amount in your currency for **100 JPY**. For example, two books at ¥1,320 each cost ¥2,640, or CNY 118.80 at 4.50 per ¥100. Shipping and proxy fees are extra. To restore automatic rates, click **手动** again and confirm an empty field.
+The default currency is CNY. HKD, TWD and USD are also available. If your proxy buyer quotes a rate, click **Manual** and enter the amount in your currency for **100 JPY**. For example, two books at ¥1,320 each cost ¥2,640, or CNY 118.80 at 4.50 per ¥100. Shipping and proxy fees are extra. To restore automatic rates, click **Manual** again and confirm an empty field.
 
 ## How it works
 
@@ -72,15 +76,15 @@ Melonbooks retains numeric keys. Other stores use a store prefix and item ID. BO
 
 `refresh()` tries [Coinbase](https://api.coinbase.com/v2/exchange-rates?currency=JPY) first and falls back to daily rates from [ExchangeRate-API](https://open.er-api.com/v6/latest/JPY). Each request times out after eight seconds. The cache changes only when the base is JPY and all four rates are finite and positive.
 
-The script checks the cache on page load, when the tab becomes visible, when you open the panel and every five minutes while visible. **刷新** (Refresh) bypasses the cache age check. Providers may update less frequently. If both fail, the panel flags the cached rate. You can enter a manual rate even without a cached value.
+The script checks the cache on page load, when the tab becomes visible, when you open the panel and every five minutes while visible. **Refresh** bypasses the cache age check. Providers may update less frequently. If both fail, the panel flags the cached rate. You can enter a manual rate even without a cached value.
 
 A manual rate takes priority and is divided by 100 for calculations. Each line uses unit price × quantity × rate. The total is converted from the yen sum and rounded to two decimals, so it may differ slightly from the sum of rounded lines.
 
 ### Copy and export
 
-**复制清单** (Copy list) copies titles, variants, stores, quantities, circles, authors, amounts, links and totals. If the Clipboard API is unavailable, the script downloads a TXT file.
+**Copy list** copies titles, variants, stores, quantities, circles, authors, amounts, links and totals. If the Clipboard API is unavailable, the script downloads a TXT file.
 
-**导出 CSV** (Export CSV) writes one row per item or variant. The 16 columns are item ID, title, circle/publisher, author, product link, JPY unit price, quantity, JPY subtotal, currency, rate per yen, converted subtotal, cover link, rate provider, timestamp, store and variant. Manual rates have no provider timestamp. The script escapes double quotes, prefixes potential formula cells with an apostrophe and downloads a UTF-8 CSV with a BOM via a local Blob.
+**Export CSV** writes one row per item or variant. The 16 columns are item ID, title, circle/publisher, author, product link, JPY unit price, quantity, JPY subtotal, currency, rate per yen, converted subtotal, cover link, rate provider, timestamp, store and variant. Manual rates have no provider timestamp. The script escapes double quotes, prefixes potential formula cells with an apostrophe and downloads a UTF-8 CSV with a BOM via a local Blob.
 
 ## Privacy and permissions
 
@@ -112,7 +116,7 @@ For the automated tests, run `npm ci --ignore-scripts` followed by `npm test`. T
 
 ### v1.0.2 layout checks
 
-On detail pages up to 1340 CSS pixels wide, **查看瓜车** (View cart) appears below the add button. The floating launcher hides while the purchase area is visible. Buttons narrow near the store’s floating controls. Scroll inside the panel on short screens to reach the export actions.
+On detail pages up to 1340 CSS pixels wide, **View cart** appears below the add button. The floating launcher hides while the purchase area is visible. Buttons narrow near the store’s floating controls. Scroll inside the panel on short screens to reach the export actions.
 
 Item 4020823 was reloaded with each user agent in Chrome DevTools using temporary storage. Widths are in CSS pixels. At six scroll positions per viewport, `elementFromPoint` checked 8%, 50% and 92% of the width of each eligible button fully above the cookie banner.
 

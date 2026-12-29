@@ -1,6 +1,11 @@
 // ==UserScript==
 // @name         瓜车 · MelonCart
-// @version      1.1.0
+// @name:en      MelonCart
+// @name:ja      メロンカート · MelonCart
+// @name:zh-CN   瓜车 · MelonCart
+// @description:en  Cross-store shopping list, yen conversion and CSV export.
+// @description:ja  ショップ横断の買い物リスト、円からの通貨換算、CSV 出力。
+// @version      1.2.0
 // @namespace    local.meloncart
 // @description  本地购物清单、日元换算与 CSV 导出
 // @match        https://www.melonbooks.co.jp/*
@@ -58,6 +63,69 @@ async function persist(previous,next){
  }else await chrome.storage.local.set(updates);
 }
 let state=await read(),busy=false,failed=false;
+// Shared by the MV3 content script and userscript. Columns: zh, en, ja.
+const languages=['zh','en','ja'];
+const messages={
+ brand:['瓜车','MelonCart','メロンカート'],
+ auto:['跟随浏览器','Browser default','ブラウザーに合わせる'],
+ language:['界面语言','Language','表示言語'],
+ open:['打开瓜车','Open MelonCart','メロンカートを開く'],
+ view:['查看瓜车','View cart','カートを見る'],
+ close:['收起','Close','閉じる'],
+ unit:['换算币种','Currency','換算先通貨'],
+ manual:['手动','Manual','手動'],
+ refresh:['刷新','Refresh','更新'],
+ quote:['100 日元','100 JPY','100 円'],
+ noRate:['暂无汇率','No rate','レート未取得'],
+ pending:['待换算','No rate','換算待ち'],
+ custom:['手动汇率 · 点击手动并留空可恢复自动','Manual rate · Select Manual and clear the value to restore automatic rates.','手動レート · 「手動」で入力欄を空にすると自動取得に戻ります。'],
+ loading:['更新中…','Updating…','更新中…'],
+ failed:['更新失败','Update failed','更新失敗'],
+ cache:['缓存','Cached','キャッシュ'],
+ daily:['日汇率','daily rate','日次レート'],
+ fetched:['获取于','retrieved','取得日時'],
+ enter:['可手动输入汇率','Enter a rate manually','レートを手動で入力できます'],
+ count:['{n} 件','{n} items','{n} 点'],
+ one:['1 件','1 item','1 点'],
+ missing:['{n} 款缺价，点击「补价」填写，当前未计入合计。','Missing prices: {n}. Select “Set price” to include them in the total.','価格未入力の商品が {n} 種類あります。「価格入力」で合計に含められます。'],
+ foot:['仅计已知商品金额 · 不含运费及代购费','Priced items only. Shipping and proxy fees excluded.','価格入力済みの商品のみ。送料・代行手数料は含みません。'],
+ price:['修改日元单价','Edit unit price in yen','円単価を変更'],
+ setPrice:['补价','Set price','価格入力'],
+ minus:['减少数量','Decrease quantity','数量を減らす'],
+ plus:['增加数量','Increase quantity','数量を増やす'],
+ remove:['移除','Remove','削除'],
+ empty:['瓜车还是空的','Your cart is empty','カートは空です'],
+ hint:['点击商品旁的「＋ 瓜车」即可加入','Use the + button next to a product to add it.','商品横の「＋ カート」で追加できます。'],
+ choose:['选择规格','Choose variant','種類を選ぶ'],
+ variant:['规格','Variant','種類'],
+ added:['已加入瓜车','Added to MelonCart','メロンカートに追加済み'],
+ saved:['已加入','Added','追加済み'],
+ add:['加入瓜车','Add to MelonCart','メロンカートに追加'],
+ short:['瓜车','Cart','カート'],
+ ratePrompt:['100 日元等于多少 {unit}？留空恢复自动换算。','Enter the amount in {unit} for 100 JPY. Leave blank to restore automatic rates.','100 円あたりの金額（{unit}）を入力してください。空欄で自動取得に戻ります。'],
+ rateError:['请输入大于零的数字','Enter a number greater than zero.','0 より大きい数値を入力してください。'],
+ pricePrompt:['输入日元单价（整数）','Enter the unit price in whole yen.','単価を円単位の整数で入力してください。'],
+ priceError:['请输入有效的日元整数','Enter a whole yen amount (0–999,999,999).','0〜999,999,999 の整数を入力してください。'],
+ unpriced:['待补价','Price missing','価格未入力'],
+ subtotal:['已知合计','Subtotal','小計'],
+ copy:['复制清单','Copy list','リストをコピー'],
+ copied:['已复制','Copied','コピー済み'],
+ csv:['导出 CSV','Export CSV','CSV 出力'],
+ tora:['虎之穴','Toranoana','とらのあな'],
+ columns:[
+ '商品编号|名称|社团/出版社|作者|商品链接|日元单价|数量|日元小计|币种|每日元汇率|换算小计|封面链接|汇率来源|汇率时间|网站|规格',
+ 'Item ID|Title|Circle / Publisher|Author|Product URL|Unit price (JPY)|Quantity|Subtotal (JPY)|Currency|Rate per JPY|Converted subtotal|Cover URL|Rate source|Rate timestamp|Store|Variant',
+ '商品番号|作品名|サークル／出版社|作家|商品URL|単価（円）|数量|小計（円）|通貨|1円あたりのレート|換算後小計|表紙URL|レート提供元|レート取得日時|ショップ|バリエーション']
+};
+function language(){
+ if(languages.includes(state.language))return state.language;
+ const browser=(navigator.language||'en').toLowerCase().split('-')[0];
+ return languages.includes(browser)?browser:'en';
+}
+const t=k=>messages[k][languages.indexOf(language())];
+const countLabel=n=>n===1?t('one'):t('count').replace('{n}',n);
+const locale=()=>({zh:'zh-CN',en:'en-US',ja:'ja-JP'})[language()];
+const variantOf=r=>r.variantNumber?t('variant')+' '+r.variantNumber:r.variant||'';
 const items=()=>Object.values(state.cart||{}).sort((a,b)=>b.time-a.time);
 const txt=e=>e?.textContent.trim().replace(/\s+/g,' ')||'';
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -67,9 +135,9 @@ const isTora=/^(ecs|ec)\.toranoana\.jp$/.test(location.hostname);
 const isDL=location.hostname==='www.dlsite.com';
 const external=isBooth||isTora||isDL;
 const selectors=isBooth?'.item-card,.variation-item':isTora?'.product-list-item-inn,.product-detail-cart-block':isDL?'.c-mediaBlock[data-workno],.c-purchaseSide__main,.c-purchaseBox':'.item-meta,.item-page .item-header';
-const source=r=>r.site||'Melonbooks';
+const source=r=>String(r.id).startsWith('tora:')?t('tora'):r.site||'Melonbooks';
 const url=r=>r.link||'https://www.melonbooks.co.jp/detail/detail.php?product_id='+r.id;
-const titleOf=r=>r.title+(r.variant?' 【'+r.variant+'】':'');
+const titleOf=r=>r.title+(variantOf(r)?' 【'+variantOf(r)+'】':'');
 function amount(raw){
  const line=(raw||'').normalize('NFKC').replaceAll(',','').trim();
  if(/^(無料|free|免费|免費)$/i.test(line))return 0;
@@ -87,7 +155,7 @@ function coverUrl(src){
 function shopProduct(box){
  const q=s=>box.querySelector(s),d=s=>document.querySelector(s);
  const og=d('meta[property="og:image"]')?.content;
- let id,sku='',site,link,title,circle,author='',variant='',cover,price,detail,choose=false;
+ let id,sku='',site,link,title,circle,author='',variant='',variantNumber,cover,price,detail,choose=false;
  if(isBooth){
  site='BOOTH';
  detail=box.matches('.variation-item');
@@ -104,7 +172,7 @@ function shopProduct(box){
  if(q('.variation-cart iframe')&&!data&&document.querySelector('.variation-item [data-product-variant]'))return;
  if(box.parentElement.querySelectorAll('.variation-item').length>1){
  const index=[...box.parentElement.querySelectorAll('.variation-item')].indexOf(box)+1;
- variant=txt(q('.variation-name'))||'规格 '+index;
+ variant=txt(q('.variation-name'));if(!variant)variantNumber=index;
  sku=/^\d+$/.test(data?.productVariant)?data.productVariant:String(index);
  }
  }else{
@@ -143,12 +211,12 @@ function shopProduct(box){
  cover=coverUrl(detail?og:q('img')?.src);
  }
  if(!title)return;
- return {id:(isBooth?'booth':isTora?'tora':'dl')+':'+id+(sku?':'+sku:''),code:id,site,link,title,circle,author,price,variant,cover,detail,choose};
+ return {id:(isBooth?'booth':isTora?'tora':'dl')+':'+id+(sku?':'+sku:''),code:id,site,link,title,circle,author,price,variant,variantNumber,cover,detail,choose};
 }
 
 const currency=()=>state.unit||'CNY';
 const rate=()=>state.manual?.[currency()]||state.fx?.rates[currency()];
-const money=n=>rate()?currency()+' '+(n*rate()).toFixed(2):'待换算';
+const money=n=>rate()?currency()+' '+(n*rate()).toFixed(2):t('pending');
 function product(box){
  const detail=box.matches('.item-header'), link=box.querySelector('a[href*="product_id="]');
  const id=new URL(detail?location.href:link?.href||location.origin).searchParams.get('product_id');
@@ -178,15 +246,27 @@ header,footer{flex:none}main{min-height:90px}
 #fx{flex-wrap:wrap}#quote{min-width:105px}
 @media(max-width:500px){:host{right:3vw;bottom:12px}header,footer{padding:10px 12px}main{padding:0 12px}article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:68px}}
 @media(max-width:1500px){#toggle{padding:0;width:54px;height:54px;justify-content:center;font-size:0;gap:0}#count{position:absolute;right:-3px;top:-3px;font-size:12px;padding:1px 6px}}
+#language{min-width:0;max-width:48%;font-size:13px}#actions button{padding:8px 4px}#fx button{font-size:13px}
+article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:72px}
+#total,#summary{white-space:nowrap}#summary{flex-basis:auto}h2{font-size:17px}
+@media(max-width:1500px){#brand{display:none}}
 </style>
-<button id="toggle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg>瓜车 <span id="count"></span></button>
-<section hidden><header><div class="row"><h2 class="grow">瓜车 <small> / MelonCart</small></h2><button id="close" aria-label="收起">✕</button></div>
-<div class="row" id="fx"><select aria-label="换算币种">${['CNY','HKD','TWD','USD'].map(c=>'<option>'+c+'</option>').join('')}</select><b class="grow" id="quote"></b><button id="manual">手动</button><button id="refresh">刷新</button></div><div id="source"></div></header>
-<main></main><footer><div id="notice" role="status"></div><div class="row"><b class="grow" id="summary"></b><strong id="total"></strong></div><small>仅计已知商品金额 · 不含运费及代购费</small>
-<div class="row" id="actions"><button id="copy">复制清单</button><button id="csv" class="primary">导出 CSV</button></div></footer></section>`;
+<button id="toggle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg><span id="brand"></span><span id="count"></span></button>
+<section hidden><header><div class="row"><h2 class="grow"></h2><select id="language"><option value="auto"></option><option value="zh" lang="zh">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select><button id="close">✕</button></div>
+<div class="row" id="fx"><select id="currency">${['CNY','HKD','TWD','USD'].map(c=>'<option>'+c+'</option>').join('')}</select><b class="grow" id="quote"></b><button id="manual"></button><button id="refresh"></button></div><div id="source"></div></header>
+<main></main><footer><div id="notice" role="status"></div><div class="row"><b class="grow" id="summary"></b><strong id="total"></strong></div><small id="foot"></small>
+<div class="row" id="actions"><button id="copy"></button><button id="csv" class="primary"></button></div></footer></section>`;
 const $=s=>root.querySelector(s), buttons=new Map();
-$('#toggle').setAttribute('aria-label','打开瓜车');
-$('#toggle').title='打开瓜车';
+function localize(){
+ host.lang=locale();
+ for(const id of ['brand','manual','refresh','foot','copy','csv'])$('#'+id).textContent=t(id);
+ $('h2').textContent=t('brand');
+ $('#language option').textContent=t('auto');
+ $('#language').value=languages.includes(state.language)?state.language:'auto';
+ for(const [id,label] of Object.entries({toggle:'open',close:'close',currency:'unit',language:'language'})){
+ const e=$('#'+id);e.title=t(label);e.setAttribute('aria-label',t(label));
+ }
+}
 // Keep the launcher clear of the store's fixed controls and purchase rows.
 let frame=0;
 function layout(){
@@ -236,25 +316,30 @@ const sizing=new ResizeObserver(scheduleLayout);
 sizing.observe(host);
 for(const el of document.querySelectorAll('#cookie_agree,.general-fab-btn,#cart_anchor,.p-cookie-popup,.product-detail-fix-btn,.c-purchaseBottomBar,.c-overlay--localeSuggest'))sizing.observe(el);
 function render(){
+ localize();
  const rows=items(),n=rows.reduce((s,r)=>s+r.qty,0),sum=rows.reduce((s,r)=>s+r.price*r.qty,0),missing=rows.filter(r=>r.price==null).length;
  $('#count').textContent=n;
  const view=document.querySelector('.meloncart-view');
- if(view)view.textContent='查看瓜车 · '+n+' 件';
- $('select').value=currency();
- $('#quote').textContent=rate()?'100 日元 ≈ '+(100*rate()).toFixed(4):'暂无汇率';
+ if(view)view.textContent=t('view')+' · '+countLabel(n);
+ $('#currency').value=currency();
+ $('#quote').textContent=rate()?t('quote')+' ≈ '+(100*rate()).toFixed(4):t('noRate');
  const fx=state.fx;
- $('#source').innerHTML=state.manual?.[currency()]?'手动汇率 · 点击手动并留空可恢复自动':(busy?'更新中… ':failed?'更新失败 · ':'')+(fx?(failed||Date.now()-fx.at>310000?'缓存 · ':'')+(fx.daily?'<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a> 日汇率 ':'Coinbase 获取于 ')+new Date(fx.daily||fx.at).toLocaleString('zh-CN'):'可手动输入汇率');
- $('#summary').textContent=n+' 件 · '+yen(sum);
+ const provider=fx?.daily?'<a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">ExchangeRate-API</a> '+t('daily'):'Coinbase '+t('fetched');
+ const status=busy?t('loading')+' ':failed?t('failed')+' · ':'';
+ const cached=fx&&(failed||Date.now()-fx.at>310000)?t('cache')+' · ':'';
+ $('#source').innerHTML=state.manual?.[currency()]?t('custom'):status+cached+(fx?provider+' '+new Date(fx.daily||fx.at).toLocaleString(locale()):t('enter'));
+ $('#summary').textContent=countLabel(n)+' · '+yen(sum);
  $('#total').textContent=money(sum);
- $('#notice').textContent=missing?missing+' 款缺价，点击「补价」填写，当前未计入合计。':'';
+ $('#notice').textContent=missing?t('missing').replace('{n}',missing):'';
  $('#copy').disabled=$('#csv').disabled=!n;
  $('main').innerHTML=rows.map(r=>`<article class="row" data-id="${r.id}">${r.cover?'<img loading="lazy" alt="" src="'+esc(r.cover)+'">':''}<div class="grow"><b><a href="${esc(url(r))}" target="_blank" rel="noopener">${esc(titleOf(r))}</a></b><br><small>${esc([source(r),r.circle,r.author].filter(Boolean).join(' / '))}</small>
- <div class="row"><button data-op="price" title="修改日元单价">${r.price==null?'补价':yen(r.price)}</button><small class="grow">${r.price==null?'':money(r.price*r.qty)}</small><button data-op="minus">−</button>${r.qty}<button data-op="plus">+</button></div></div><button data-op="remove" title="移除">×</button></article>`).join('')||'<p>瓜车还是空的<br><small>在商品旁点「＋ 瓜车」即可加入</small></p>';
+ <div class="row"><button data-op="price" title="${t('price')}">${r.price==null?t('setPrice'):yen(r.price)}</button><small class="grow">${r.price==null?'':money(r.price*r.qty)}</small><button data-op="minus" aria-label="${t('minus')}">−</button>${r.qty}<button data-op="plus" aria-label="${t('plus')}">+</button></div></div><button data-op="remove" aria-label="${t('remove')}" title="${t('remove')}">×</button></article>`).join('')||'<p>'+t('empty')+'<br><small>'+t('hint')+'</small></p>';
  for(const [b,p] of buttons){
  if(!b.isConnected){buttons.delete(b);continue}
  const saved=state.cart?.[p.id];
  const detail=b.classList.contains('meloncart-detail');
- const label=p.choose?'选择规格 ↗':(saved?(detail?'✓ 已加入瓜车':'✓ 已加入'):(detail?'＋ 加入瓜车':'＋ 瓜车'))+(rate()&&p.price!=null?' · '+money(saved?saved.price??p.price:p.price):'');
+ const label=p.choose?t('choose')+' ↗':(saved?'✓ '+t(detail?'added':'saved'):'＋ '+t(detail?'add':'short'))+(rate()&&p.price!=null?' · '+money(saved?saved.price??p.price:p.price):'');
+ b.lang=locale();
  if(b.textContent!==label)b.textContent=label;
  b.style.background=saved?'#056854':'#edfaf3';b.style.color=saved?'white':'#056854';
  }
@@ -300,11 +385,13 @@ async function refresh(force=false){
 function openCart(show=true){$('section').hidden=!show;$('#toggle').hidden=show;layout();if(show)refresh()}
 $('#toggle').onclick=()=>openCart();$('#close').onclick=()=>openCart(false);
 $('#refresh').onclick=()=>refresh(true);
-$('select').onchange=e=>{const u=e.target.value;change(s=>s.unit=u)};
+$('#language').onchange=e=>{const lang=e.target.value;change(s=>s.language=lang)};
+window.addEventListener('languagechange',()=>{if(!languages.includes(state.language))render()});
+$('#currency').onchange=e=>{const u=e.target.value;change(s=>s.unit=u)};
 $('#manual').onclick=()=>{
- const c=currency(),v=prompt('100 日元等于多少 '+c+'？留空恢复自动换算。',rate()?(100*rate()).toFixed(6):'');
+ const c=currency(),v=prompt(t('ratePrompt').replace('{unit}',c),rate()?(100*rate()).toFixed(6):'');
  if(v===null)return;
- if(v.trim()&&!(Number.isFinite(+v)&&+v>0))return alert('请输入大于零的数字');
+ if(v.trim()&&!(Number.isFinite(+v)&&+v>0))return alert(t('rateError'));
  change(s=>{s.manual??={};s.manual[c]=Number(v)/100});
 };
 $('main').onclick=e=>{
@@ -312,9 +399,9 @@ $('main').onclick=e=>{
  const id=e.target.closest('article').dataset.id;
  let value;
  if(op==='price'){
- value=prompt('输入日元单价（整数）',state.cart[id].price??'');
+ value=prompt(t('pricePrompt'),state.cart[id].price??'');
  if(value===null)return;
- if(!/^\d{1,9}$/.test(value))return alert('请输入有效的日元整数');
+ if(!/^\d{1,9}$/.test(value))return alert(t('priceError'));
  }
  change(s=>{const r=s.cart[id];if(!r)return;
  if(op==='price')r.price=+value;
@@ -327,13 +414,13 @@ function download(content,ext){
  a.download='MelonCart-'+new Date().toISOString().slice(0,10)+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 $('#copy').onclick=async()=>{
- const lines=items().map(r=>[titleOf(r)+' × '+r.qty,[source(r),r.circle,r.author].filter(Boolean).join(' / '),r.price==null?'待补价':yen(r.price*r.qty)+' · '+money(r.price*r.qty),url(r)].filter(Boolean).join('\n')).join('\n\n')+'\n\n已知合计 '+$('#summary').textContent+' · '+$('#total').textContent;
- try{await navigator.clipboard.writeText(lines);$('#copy').textContent='已复制';setTimeout(()=>$('#copy').textContent='复制清单',1800)}catch{download(lines,'txt')}
+ const lines=items().map(r=>[titleOf(r)+' × '+r.qty,[source(r),r.circle,r.author].filter(Boolean).join(' / '),r.price==null?t('unpriced'):yen(r.price*r.qty)+' · '+money(r.price*r.qty),url(r)].filter(Boolean).join('\n')).join('\n\n')+'\n\n'+t('subtotal')+' '+$('#summary').textContent+' · '+$('#total').textContent;
+ try{await navigator.clipboard.writeText(lines);$('#copy').textContent=t('copied');setTimeout(()=>$('#copy').textContent=t('copy'),1800)}catch{download(lines,'txt')}
 };
 $('#csv').onclick=()=>{
  const quote=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
- const data=[['商品编号','名称','社团/出版社','作者','商品链接','日元单价','数量','日元小计','币种','每日元汇率','换算小计','封面链接','汇率来源','汇率时间','网站','规格'],
- ...items().map(r=>[r.code||r.id,r.title,r.circle,r.author,url(r),r.price,r.qty,r.price==null?'':r.price*r.qty,currency(),rate(),r.price!=null&&rate()?(r.price*r.qty*rate()).toFixed(2):'',r.cover,state.manual?.[currency()]?'手动':state.fx?.daily?'ExchangeRate-API':state.fx?'Coinbase':'',state.manual?.[currency()]||!state.fx?'':new Date(state.fx.daily||state.fx.at).toISOString(),source(r),r.variant||''])];
+ const data=[t('columns').split('|'),
+ ...items().map(r=>[r.code||r.id,r.title,r.circle,r.author,url(r),r.price,r.qty,r.price==null?'':r.price*r.qty,currency(),rate(),r.price!=null&&rate()?(r.price*r.qty*rate()).toFixed(2):'',r.cover,state.manual?.[currency()]?t('manual'):state.fx?.daily?'ExchangeRate-API':state.fx?'Coinbase':'',state.manual?.[currency()]||!state.fx?'':new Date(state.fx.daily||state.fx.at).toISOString(),source(r),variantOf(r)])];
  download(data.map(row=>row.map(quote).join(',')).join('\r\n'),'csv');
 };
 function scan(){

@@ -4,13 +4,16 @@ const wait=()=>new Promise(r=>setTimeout(r,35));
 const run=async(gm)=>{
  const db={melonCart1:{cart:{'123':{id:'123',title:'旧清单',qty:1,price:1100,time:1}}}};
  const pages=[],listeners=[];
- let csv;
+ let csv,copy,promptText;
  async function visit(url,body){
  const {window:w}=new JSDOM('<body>'+body+'</body>',{url,runScripts:'outside-only',pretendToBeVisual:true});
  pages.push(w);
  let root;
  const attach=w.Element.prototype.attachShadow;
  w.Element.prototype.attachShadow=function(o){root=attach.call(this,o);return root};
+ Object.defineProperty(w.navigator,'language',{value:'zh-CN',configurable:true});
+ w.navigator.clipboard={writeText:async s=>{copy=s}};
+ w.prompt=msg=>{promptText=msg;return null};
  w.ResizeObserver=class {observe(){}};
  w.requestAnimationFrame=()=>1;w.structuredClone=structuredClone;
  w.navigator.locks={request:(k,f)=>f()};
@@ -25,7 +28,7 @@ const run=async(gm)=>{
  GM_addValueChangeListener:(k,fn)=>listeners.push([k,fn]),GM_xmlhttpRequest:q=>q.onload({status:200,response:fx})});
  else w.chrome={storage:{local:{get:async k=>structuredClone(k?{[k]:db[k]}:db),set:async v=>{Object.assign(db,structuredClone(v));for(const l of listeners)l(v,'local')}},onChanged:{addListener:f=>listeners.push(f)}},runtime:{sendMessage:async()=>fx}};
  await w.eval(code);await wait();
- return {root,buttons:[...w.document.querySelectorAll('.meloncart-add')]};
+ return {w,root,buttons:[...w.document.querySelectorAll('.meloncart-add')]};
  }
  try{
  const booth=await visit('https://booth.pm/ja/items/123','<header><h2>長い本の名前</h2></header><ul>'+[1000,2000].map((n,i)=>'<li class="variation-item"><div class="variation-name">紙'+i+'</div><div class="variation-price">'+n+' JPY</div><b data-product-variant="'+(i+1)+'" data-product-name="短..."></b></li>').join('')+'</ul>');
@@ -41,6 +44,32 @@ const run=async(gm)=>{
  for(const part of ['000123/','booth.pm/ja/items/123','紙1','紙0','RJ123.html','product_id=123','長い本の名前','虎之穴'])assert.ok(s.includes(part),part);
  dl.root.querySelector('[data-id="123"] [data-op=remove]').click();await wait();
  assert.equal(booth.root.querySelector('#summary').textContent,'4 件 · ¥5,250');
+ const select=booth.root.querySelector('#language');
+ for(const [lang,summary,header,shop,added,subtotal,manual] of [
+ ['en','4 items','Item ID','Toranoana','Added to MelonCart','Subtotal','100 JPY'],
+ ['ja','4 点','商品番号','とらのあな','メロンカートに追加済み','小計','100 円'],
+ ['zh','4 件','商品编号','虎之穴','已加入瓜车','已知合计','100 日元']]){
+ select.value=lang; select.dispatchEvent(new booth.w.Event('change'));await wait();
+ assert.equal(tora.root.querySelector('#summary').textContent,summary+' · ¥5,250');
+ assert.equal(tora.root.querySelector('#total').textContent,'CNY 210.00');
+ assert.ok(dl.buttons[0].textContent.includes(added));
+ dl.root.querySelector('#copy').click();await wait();
+ assert.ok(copy.includes(subtotal)&&copy.includes(shop)&&copy.includes('長い本の名前'));
+ dl.root.querySelector('#manual').click();assert.ok(promptText.includes(manual));
+ tora.root.querySelector('#csv').click();
+ const out=await csv.text();
+ assert.ok(out.startsWith('"'+header+'"')&&out.includes(shop));
+ assert.equal(out.split('\r\n')[0].split(',').length,16);
+ const reload=await visit('https://www.melonbooks.co.jp/','');
+ assert.equal(reload.root.querySelector('#language').value,lang);
+ }
+ select.value='auto';select.dispatchEvent(new booth.w.Event('change'));await wait();
+ for(const [browser,label] of [['ja-JP','CSV 出力'],['zh-TW','导出 CSV'],['fr-FR','Export CSV']]){
+ Object.defineProperty(booth.w.navigator,'language',{value:browser,configurable:true});
+ booth.w.dispatchEvent(new booth.w.Event('languagechange'));
+ assert.equal(booth.root.querySelector('#csv').textContent,label);
+ }
+ console.log('zh/en/ja, browser fallback, cart state, copy and CSV PASS');
  console.log(gm?'userscript':'extension','PASS');
  }finally{pages.forEach(w=>w.close())}
 };
