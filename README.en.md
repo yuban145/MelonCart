@@ -6,9 +6,24 @@ Save items from Melonbooks, BOOTH, Toranoana and DLsite in one local list. Estim
 
 **[Chrome / Edge extension](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[Tampermonkey script](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [Releases](https://github.com/yuban145/MelonCart/releases)
 
+## Item notes and language packs
+
+Choose **+ Add note** under an item. Enter one or more lines and select **Save** or press Ctrl / ⌘ + Enter. Select a saved note to edit it. Clear it and save to delete it, or press Esc to cancel. Each BOOTH variant has its own note. **Copied lists, TXT files and CSV exports include saved notes.** Review them before sharing.
+
+The standard extension loads translations from local `i18n/` files on demand. The standard userscript bundles all four languages at build time. The single-language editions below include only one UI translation and hide the language menu. Install one edition. Export a backup before updating the existing extension folder or script in place.
+
+The panel renders 12 rows initially and loads 24 more near the bottom. Totals and exports include all items. Quantity and note edits read and write only the affected item. Run `node test/bench.cjs` for a simulated benchmark.
+
+| Single-language downloads | Extension | Userscript |
+| --- | --- | --- |
+| 简体中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.user.js) |
+| 繁體中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.user.js) |
+| English | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.user.js) |
+| 日本語 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.user.js) |
+
 ## Language
 
-In v1.3.0 and later, use the menu at the top right of the cart to choose **Browser default**, 简体中文, 繁體中文, English or 日本語. Both editions follow the browser by default and fall back to English. In automatic mode, `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` use Traditional Chinese. `zh-CN`, `zh-SG` and `zh-Hans` use Simplified Chinese. A manual selection takes priority. Your choice is saved locally across all four stores. Prompts, copied lists and CSV headers follow the selected language. Product titles and the selected currency stay unchanged. Keep the entire `_locales/` directory when updating the extension.
+In the multilingual edition, use the menu at the top right of the cart to choose **Browser default**, 简体中文, 繁體中文, English or 日本語. Both editions follow the browser by default and fall back to English. In automatic mode, `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` use Traditional Chinese. `zh-CN`, `zh-SG` and `zh-Hans` use Simplified Chinese. A manual selection takes priority. Your choice is saved locally across all four stores. Prompts, copied lists and CSV headers follow the selected language. Product titles and the selected currency stay unchanged. Keep the entire `_locales/` directory when updating the extension.
 
 ## Installation and updates
 
@@ -84,7 +99,7 @@ A manual rate takes priority and is divided by 100 for calculations. Each line u
 
 **Copy list** copies titles, variants, stores, quantities, circles, authors, amounts, links and totals. If the Clipboard API is unavailable, the script downloads a TXT file.
 
-**Export CSV** writes one row per item or variant. The 16 columns are item ID, title, circle/publisher, author, product link, JPY unit price, quantity, JPY subtotal, currency, rate per yen, converted subtotal, cover link, rate provider, timestamp, store and variant. Manual rates have no provider timestamp. The script escapes double quotes, prefixes potential formula cells with an apostrophe and downloads a UTF-8 CSV with a BOM via a local Blob.
+**Export CSV** writes one row per item or variant. The 17 columns are item ID, title, circle/publisher, author, product link, JPY unit price, quantity, JPY subtotal, currency, rate per yen, converted subtotal, cover link, rate provider, timestamp, store, variant and note. Manual rates have no provider timestamp. The script escapes double quotes, prefixes potential formula cells with an apostrophe and downloads a UTF-8 CSV with a BOM via a local Blob.
 
 ## Privacy and permissions
 
@@ -98,7 +113,7 @@ Load `MelonCart/` directly for development. To package both editions, run the fo
 ./build.ps1
 ```
 
-The script checks version numbers, site patterns and JavaScript syntax, builds `dist/MelonCart.zip`, copies the shared source to `dist/MelonCart.user.js` and prints SHA-256 hashes.
+The script checks version numbers, site patterns and JavaScript syntax, builds `dist/MelonCart.zip`, bundles the source and translations into `dist/MelonCart.user.js` and prints SHA-256 hashes.
 
 For the automated tests, run `npm ci --ignore-scripts` followed by `npm test`. The jsdom tests mock storage and exchange rates in both editions. They cover legacy items, concurrent additions from different stores, variants, duplicates, removal, totals and CSV output.
 

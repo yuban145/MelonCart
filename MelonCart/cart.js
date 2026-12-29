@@ -9,7 +9,7 @@
 // @description:zh-HK  跨站購物清單、日圓換算與 CSV 匯出。
 // @description:en  Cross-store shopping list, yen conversion and CSV export.
 // @description:ja  ショップ横断の買い物リスト、円からの通貨換算、CSV 出力。
-// @version      1.3.0
+// @version      1.4.0
 // @namespace    local.meloncart
 // @description  本地购物清单、日元换算与 CSV 导出
 // @match        https://www.melonbooks.co.jp/*
@@ -49,79 +49,39 @@ async function read(){
  }
  return snapshot;
 }
-async function persist(previous,next){
- const updates={};
- for(const id of new Set([...Object.keys(previous.cart),...Object.keys(next.cart)])){
- if(JSON.stringify(previous.cart[id])!==JSON.stringify(next.cart[id]))updates[prefix+id]=next.cart[id]||null;
- }
- const {cart,...settings}=next;
- const {cart:old,...was}=previous;
- if(JSON.stringify(settings)!==JSON.stringify(was)){
- const base=gm?GM_getValue(key,{}):(await chrome.storage.local.get(key))[key]||{};
- updates[key]={...base,...settings};
- }
- if(!Object.keys(updates).length)return;
+// Each cart action only reads the affected key. A missing key still inherits
+// a legacy row, while a stored null permanently masks that legacy row.
+async function getValue(k){
+ if(gm)return GM_getValue(k,undefined);
+ return (await chrome.storage.local.get(k))[k];
+}
+async function writeValue(k,v){
  if(gm){
- for(const [k,v] of Object.entries(updates))GM_setValue(k,v);
- GM_setValue(signal,crypto.randomUUID());
- }else await chrome.storage.local.set(updates);
+ GM_setValue(k,v);
+ GM_setValue(signal,{key:k,event:crypto.randomUUID()});
+ }else await chrome.storage.local.set({[k]:v});
 }
 let state=await read(),busy=false,failed=false;
-// Shared by the MV3 content script and userscript. Columns: zh, en, ja, zh-Hant.
-const languages=['zh','en','ja','zh-Hant'];
-const messages={
- brand:['瓜车','MelonCart','メロンカート','瓜車'],
- auto:['跟随浏览器','Browser default','ブラウザーに合わせる','跟隨瀏覽器'],
- language:['界面语言','Language','表示言語','介面語言'],
- open:['打开瓜车','Open MelonCart','メロンカートを開く','開啟瓜車'],
- view:['查看瓜车','View cart','カートを見る','查看瓜車'],
- close:['收起','Close','閉じる','收合'],
- unit:['换算币种','Currency','換算先通貨','換算幣別'],
- manual:['手动','Manual','手動','手動'],
- refresh:['刷新','Refresh','更新','更新'],
- quote:['100 日元','100 JPY','100 円','100 日圓'],
- noRate:['暂无汇率','No rate','レート未取得','暫無匯率'],
- pending:['待换算','No rate','換算待ち','待換算'],
- custom:['手动汇率 · 点击手动并留空可恢复自动','Manual rate · Select Manual and clear the value to restore automatic rates.','手動レート · 「手動」で入力欄を空にすると自動取得に戻ります。','手動匯率 · 點選「手動」後留空確認，即可恢復自動換算。'],
- loading:['更新中…','Updating…','更新中…','更新中…'],
- failed:['更新失败','Update failed','更新失敗','更新失敗'],
- cache:['缓存','Cached','キャッシュ','快取'],
- daily:['日汇率','daily rate','日次レート','每日匯率'],
- fetched:['获取于','retrieved','取得日時','取得時間'],
- enter:['可手动输入汇率','Enter a rate manually','レートを手動で入力できます','可手動輸入匯率'],
- count:['{n} 件','{n} items','{n} 点','{n} 件'],
- one:['1 件','1 item','1 点','1 件'],
- missing:['{n} 款缺价，点击「补价」填写，当前未计入合计。','Missing prices: {n}. Select “Set price” to include them in the total.','価格未入力の商品が {n} 種類あります。「価格入力」で合計に含められます。','有 {n} 款商品尚未計入總額，請點選「補上價格」。'],
- foot:['仅计已知商品金额 · 不含运费及代购费','Priced items only. Shipping and proxy fees excluded.','価格入力済みの商品のみ。送料・代行手数料は含みません。','僅計入已知價格的商品，不含運費及代購費。'],
- price:['修改日元单价','Edit unit price in yen','円単価を変更','修改日圓單價'],
- setPrice:['补价','Set price','価格入力','補上價格'],
- minus:['减少数量','Decrease quantity','数量を減らす','減少數量'],
- plus:['增加数量','Increase quantity','数量を増やす','增加數量'],
- remove:['移除','Remove','削除','移除'],
- empty:['瓜车还是空的','Your cart is empty','カートは空です','瓜車裡還沒有商品'],
- hint:['点击商品旁的「＋ 瓜车」即可加入','Use the + button next to a product to add it.','商品横の「＋ カート」で追加できます。','點選商品旁的「＋ 瓜車」即可加入。'],
- choose:['选择规格','Choose variant','種類を選ぶ','選擇規格'],
- variant:['规格','Variant','種類','規格'],
- added:['已加入瓜车','Added to MelonCart','メロンカートに追加済み','已加入瓜車'],
- saved:['已加入','Added','追加済み','已加入'],
- add:['加入瓜车','Add to MelonCart','メロンカートに追加','加入瓜車'],
- short:['瓜车','Cart','カート','瓜車'],
- ratePrompt:['100 日元等于多少 {unit}？留空恢复自动换算。','Enter the amount in {unit} for 100 JPY. Leave blank to restore automatic rates.','100 円あたりの金額（{unit}）を入力してください。空欄で自動取得に戻ります。','100 日圓可換算為多少 {unit}？留空確認即可恢復自動換算。'],
- rateError:['请输入大于零的数字','Enter a number greater than zero.','0 より大きい数値を入力してください。','請輸入大於零的數字。'],
- pricePrompt:['输入日元单价（整数）','Enter the unit price in whole yen.','単価を円単位の整数で入力してください。','請輸入日圓單價（整數）。'],
- priceError:['请输入有效的日元整数','Enter a whole yen amount (0–999,999,999).','0〜999,999,999 の整数を入力してください。','請輸入 0 至 999,999,999 之間的整數。'],
- unpriced:['待补价','Price missing','価格未入力','待補價格'],
- subtotal:['已知合计','Subtotal','小計','已知金額合計'],
- copy:['复制清单','Copy list','リストをコピー','複製清單'],
- copied:['已复制','Copied','コピー済み','已複製'],
- csv:['导出 CSV','Export CSV','CSV 出力','匯出 CSV'],
- tora:['虎之穴','Toranoana','とらのあな','虎之穴'],
- columns:[
- '商品编号|名称|社团/出版社|作者|商品链接|日元单价|数量|日元小计|币种|每日元汇率|换算小计|封面链接|汇率来源|汇率时间|网站|规格',
- 'Item ID|Title|Circle / Publisher|Author|Product URL|Unit price (JPY)|Quantity|Subtotal (JPY)|Currency|Rate per JPY|Converted subtotal|Cover URL|Rate source|Rate timestamp|Store|Variant',
- '商品番号|作品名|サークル／出版社|作家|商品URL|単価（円）|数量|小計（円）|通貨|1円あたりのレート|換算後小計|表紙URL|レート提供元|レート取得日時|ショップ|バリエーション','商品編號|名稱|社團／出版社|作者|商品連結|日圓單價|數量|日圓小計|幣別|每日圓匯率|換算小計|封面連結|匯率來源|匯率時間|網站|規格']
-};
+const bundled=/* bundle-i18n */null;
+const languages=bundled?Object.keys(bundled):['zh','zh-Hant','en','ja'];
+const translations=new Map();
+let activeLanguage,words;
+async function activateLanguage(){
+ const lang=language();
+ if(!translations.has(lang)){
+ const pending=bundled?Promise.resolve(bundled[lang]):fetch(chrome.runtime.getURL('i18n/'+lang+'.json')).then(r=>{
+ if(!r.ok)throw Error('Cannot load '+lang);
+ return r.json();
+ });
+ translations.set(lang,pending);
+ }
+ const loaded=await translations.get(lang);
+ if(lang!==language())return false;
+ activeLanguage=lang;words=loaded;
+ return true;
+}
 function language(){
+ if(languages.length===1)return languages[0];
  if(languages.includes(state.language))return state.language;
  const [base,script]=(navigator.language||'en').toLowerCase().replaceAll('_','-').split('-');
  if(base==='zh'){
@@ -131,7 +91,8 @@ function language(){
  }
  return languages.includes(base)?base:'en';
 }
-const t=k=>messages[k][languages.indexOf(language())];
+await activateLanguage();
+const t=k=>words[k];
 const countLabel=n=>n===1?t('one'):t('count').replace('{n}',n);
 function locale(){
  if(language()==='zh-Hant'){
@@ -232,13 +193,15 @@ function shopProduct(box){
 const currency=()=>state.unit||'CNY';
 const rate=()=>state.manual?.[currency()]||state.fx?.rates[currency()];
 const money=n=>rate()?currency()+' '+(n*rate()).toFixed(2):t('pending');
-function product(box){
+function product(box,full=false){
  const detail=box.matches('.item-header'), link=box.querySelector('a[href*="product_id="]');
- const id=new URL(detail?location.href:link?.href||location.origin).searchParams.get('product_id');
+ const raw=detail?location.search:link?.getAttribute('href');
+ const id=raw?.match(/[?&]product_id=(\d+)(?:[&#]|$)/)?.[1];
  const title=txt(box.querySelector(detail?'h1.page-header':'.product_title,.item-ttl'))||txt(link);
  if(!/^\d+$/.test(id)||!title)return;
  const line=txt(detail?document.querySelector('.item-meta3 .price .price--value'):box.querySelector('.item-price'));
  const price=Number(line.normalize('NFKC').replaceAll(',','').match(/\d+/)?.[0]||NaN);
+ if(!detail&&!full)return {id,title,price:Number.isFinite(price)?price:null};
  const field=name=>txt([...document.querySelectorAll('tr')].find(r=>txt(r.cells[0])===name)?.cells[1]);
  const circle=txt(box.querySelector('.author-name,a[href*="circle_id="],a[href*="maker_id="]'));
  const author=detail?field('作家名'):[...box.querySelectorAll('a[href*="text_type=author"]')].map(txt).join(', ');
@@ -265,6 +228,10 @@ header,footer{flex:none}main{min-height:90px}
 article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:72px}
 #total,#summary{white-space:nowrap}#summary{flex-basis:auto}h2{font-size:17px}
 @media(max-width:1500px){#brand{display:none}}
+.note{display:block;width:100%;margin-top:7px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--green);background:#f3faf6;border:0;padding:6px 8px}
+.note b{margin-right:4px}
+.editor{margin-top:8px}.editor textarea{display:block;width:100%;font:inherit;line-height:1.45;color:inherit;min-height:70px;padding:7px 9px;resize:vertical;border:1px solid #85bcab;border-radius:8px}
+.editor textarea:focus{outline:2px solid var(--green)}.editor button{padding:5px 10px}.editor [role=status]{font-size:12px;color:#9d4a14}
 </style>
 <button id="toggle"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16l1 13H3zM8 10V6a4 4 0 018 0v4"/></svg><span id="brand"></span><span id="count"></span></button>
 <section hidden><header><div class="row"><h2 class="grow"></h2><select id="language"><option value="auto"></option><option value="zh" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option></select><button id="close">✕</button></div>
@@ -272,6 +239,8 @@ article .row,footer .row{flex-wrap:wrap}article small.grow{min-width:72px}
 <main></main><footer><div id="notice" role="status"></div><div class="row"><b class="grow" id="summary"></b><strong id="total"></strong></div><small id="foot"></small>
 <div class="row" id="actions"><button id="copy"></button><button id="csv" class="primary"></button></div></footer></section>`;
 const $=s=>root.querySelector(s), buttons=new Map();
+let inlineView=null;
+$('#language').hidden=languages.length===1;
 function localize(){
  host.lang=locale();
  for(const id of ['brand','manual','refresh','foot','copy','csv'])$('#'+id).textContent=t(id);
@@ -284,14 +253,22 @@ function localize(){
 }
 // Keep the launcher clear of the store's fixed controls and purchase rows.
 let frame=0;
+const visibleButtons=typeof IntersectionObserver==='function'?new Set():null;
+const visibility=visibleButtons?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+ if(entry.isIntersecting)visibleButtons.add(entry.target);
+ else visibleButtons.delete(entry.target);
+ }
+ scheduleLayout();
+},{rootMargin:'80px'}):null;
 function layout(){
  frame=0;
  const h=document.documentElement.clientHeight, w=document.documentElement.clientWidth;
- const inline=document.querySelector('.meloncart-view');
+ const inline=inlineView?.isConnected?inlineView:null;
  const narrow=inline&&w<=1340;
  if(inline)inline.style.display=narrow?'block':'none';
  const rects=selector=>[...document.querySelectorAll(selector)].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.bottom>0&&r.top<h);
- const cookie=rects('#cookie_agree,.p-cookie-popup,.product-detail-fix-btn,.c-purchaseBottomBar').filter(r=>r.top>h/3).sort((a,b)=>a.top-b.top)[0];
+ const cookie=rects(external?'.p-cookie-popup,.product-detail-fix-btn,.c-purchaseBottomBar':'#cookie_agree').filter(r=>r.top>h/3).sort((a,b)=>a.top-b.top)[0];
  if(narrow){
  const fabs=rects('.general-fab-btn');
  for(const btn of [document.querySelector('.meloncart-detail'),inline]){
@@ -308,11 +285,12 @@ function layout(){
  let y=bottom;
  const collapsed=$('section').hidden;
  const inPurchase=narrow&&rects('#cart_anchor,.accordion-group,.item-favorite,.meloncart-view,.variation-item:first-child,.product-detail-cart-block,.c-purchaseBox,.c-purchaseSide__main').length>0;
- host.style.visibility=(collapsed&&inPurchase)||rects('.c-overlay--localeSuggest').length?'hidden':'visible';
+ host.style.visibility=(collapsed&&inPurchase)||(isDL&&rects('.c-overlay--localeSuggest').length)?'hidden':'visible';
  if(collapsed&&!inPurchase){
  const {width,height}=host.getBoundingClientRect();
  const right=w-parseFloat(getComputedStyle(host).right);
- const blocks=rects('.variation-cart,.product-detail-cart-btn,.c-purchaseSide__purchase,.general-fab-btn,#cart_anchor .btn-cart,.available_coupon-area,.quantity-selector,.accordion-group,.item-favorite,.meloncart-add');
+ const blocks=rects((external?'.variation-cart,.product-detail-cart-btn,.c-purchaseSide__purchase':'.general-fab-btn,#cart_anchor .btn-cart,.available_coupon-area,.quantity-selector,.accordion-group,.item-favorite')+(visibleButtons?'':',.meloncart-add'));
+ if(visibleButtons)for(const b of visibleButtons)if(b.isConnected)blocks.push(b.getBoundingClientRect());
  const hits=offset=>blocks.filter(r=>r.left<right+5&&r.right>right-width-5&&r.top<h-offset+6&&r.bottom>h-offset-height-6);
  for(let n=0;n<blocks.length;n++){
  const overlap=hits(y);if(!overlap.length)break;
@@ -330,12 +308,101 @@ window.addEventListener('resize',scheduleLayout);
 const sizing=new ResizeObserver(scheduleLayout);
 sizing.observe(host);
 for(const el of document.querySelectorAll('#cookie_agree,.general-fab-btn,#cart_anchor,.p-cookie-popup,.product-detail-fix-btn,.c-purchaseBottomBar,.c-overlay--localeSuggest'))sizing.observe(el);
-function render(){
- localize();
- const rows=items(),n=rows.reduce((s,r)=>s+r.qty,0),sum=rows.reduce((s,r)=>s+r.price*r.qty,0),missing=rows.filter(r=>r.price==null).length;
+const rowNodes=new Map();
+let limit=12;
+$('main').addEventListener('scroll',()=>{
+ const panel=$('main');
+ if(panel.scrollHeight-panel.scrollTop-panel.clientHeight<500&&rowNodes.size<Object.keys(state.cart).length){
+ limit+=24;renderRows(items());
+ }
+},{passive:true});
+let rowContext='';
+const rowMarkup=r=>`<article class="row" data-id="${esc(r.id)}">${r.cover?'<img loading="lazy" alt="" src="'+esc(r.cover)+'">':''}<div class="grow"><b><a href="${esc(url(r))}" target="_blank" rel="noopener">${esc(titleOf(r))}</a></b><br><small>${esc([source(r),r.circle,r.author].filter(Boolean).join(' / '))}</small>
+ <div class="row"><button data-op="price" title="${t('price')}">${r.price==null?t('setPrice'):yen(r.price)}</button><small class="grow">${r.price==null?'':money(r.price*r.qty)}</small><button data-op="minus" aria-label="${t('minus')}">−</button>${r.qty}<button data-op="plus" aria-label="${t('plus')}">+</button></div>
+ <button data-op="note" class="note" aria-label="${t('note')}">${r.note?'<b>'+t('note')+'</b> '+esc(r.note):t('addNote')}</button>
+ </div><button data-op="remove" aria-label="${t('remove')}" title="${t('remove')}">×</button></article>`;
+function renderRows(rows,id){
+ const main=$('main');
+ const context=[activeLanguage,currency(),rate()].join(':');
+ if(!rows.length){
+ rowNodes.clear();rowContext=context;limit=12;
+ main.innerHTML='<p>'+t('empty')+'<br><small>'+t('hint')+'</small></p>';return;
+ }
+ // Build only the leading batch. Clipboard, totals and CSV always use all rows.
+ if(id&&context===rowContext&&rowNodes.has(id)&&state.cart[id]){
+ replaceRow(rowNodes.get(id),state.cart[id]);
+ return;
+ }
+ const shown=rows.slice(0,limit);
+ if(!rowNodes.size){
+ main.innerHTML=shown.map(rowMarkup).join('');
+ let index=0;
+ for(const node of main.children){
+ const row=shown[index++];rowNodes.set(row.id,{row,node});
+ }
+ }else{
+ const keep=new Set(shown.map(row=>row.id));
+ for(const [key,entry] of rowNodes)if(!keep.has(key)&&(!state.cart[key]||!entry.node.querySelector('.editor'))){
+ entry.node.remove();rowNodes.delete(key);
+ }
+ let cursor=main.firstElementChild;
+ for(const row of shown){
+ const entry=rowNodes.get(row.id);
+ if(!entry||entry.row!==row||context!==rowContext)replaceRow(entry,row);
+ const node=rowNodes.get(row.id).node;
+ if(cursor&&!cursor.isConnected)cursor=node;
+ if(cursor!==node)main.insertBefore(node,cursor);
+ cursor=node.nextElementSibling;
+ }
+ }
+ rowContext=context;
+}
+function replaceRow(entry,row){
+ const holder=document.createElement('template');
+ holder.innerHTML=rowMarkup(row);
+ const node=holder.content.firstElementChild;
+ const editor=entry?.node.querySelector('.editor');
+ if(editor){
+ node.querySelector('.note').hidden=true;
+ node.querySelector('.note').after(editor);
+ labelEditor(editor);
+ }
+ if(entry)entry.node.replaceWith(node);
+ rowNodes.set(row.id,{row,node});
+}
+function labelEditor(editor){
+ const input=editor.querySelector('textarea');
+ input.placeholder=t('placeholder');input.setAttribute('aria-label',t('note'));
+ for(const op of ['saveNote','cancel'])editor.querySelector('[data-op="'+op+'"]').textContent=t(op);
+}
+function editNote(article,row){
+ const editor=document.createElement('div');editor.className='editor';
+ editor.innerHTML='<textarea rows="3"></textarea><div class="row"><span class="grow" role="status"></span><button data-op="cancel"></button><button class="primary" data-op="saveNote"></button></div>';
+ const input=editor.querySelector('textarea');
+ input.value=row.note||'';labelEditor(editor);
+ input.onkeydown=e=>{
+ if(e.isComposing)return;
+ if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){
+ e.preventDefault();editor.querySelector(e.key==='Escape'?'[data-op="cancel"]':'[data-op="saveNote"]').click();
+ }
+ };
+ const button=article.querySelector('.note');
+ button.hidden=true;button.after(editor);input.focus();
+}
+function endNote(editor){
+ const button=editor.closest('article')?.querySelector('.note');
+ editor.remove();if(button){button.hidden=false;button.focus({preventScroll:true})}
+}
+function render(changedId){
+ if(activeLanguage!==language()){
+ activateLanguage().then(ok=>{if(ok)render()});return;
+ }
+ if(!changedId)localize();
+ const rows=Object.values(state.cart),n=rows.reduce((s,r)=>s+r.qty,0),sum=rows.reduce((s,r)=>s+r.price*r.qty,0),missing=rows.filter(r=>r.price==null).length;
  $('#count').textContent=n;
- const view=document.querySelector('.meloncart-view');
+ const view=inlineView;
  if(view)view.textContent=t('view')+' · '+countLabel(n);
+ if(!changedId){
  $('#currency').value=currency();
  $('#quote').textContent=rate()?t('quote')+' ≈ '+(100*rate()).toFixed(4):t('noRate');
  const fx=state.fx;
@@ -343,32 +410,71 @@ function render(){
  const status=busy?t('loading')+' ':failed?t('failed')+' · ':'';
  const cached=fx&&(failed||Date.now()-fx.at>310000)?t('cache')+' · ':'';
  $('#source').innerHTML=state.manual?.[currency()]?t('custom'):status+cached+(fx?provider+' '+new Date(fx.daily||fx.at).toLocaleString(locale()):t('enter'));
+ }
  $('#summary').textContent=countLabel(n)+' · '+yen(sum);
  $('#total').textContent=money(sum);
  $('#notice').textContent=missing?t('missing').replace('{n}',missing):'';
  $('#copy').disabled=$('#csv').disabled=!n;
- $('main').innerHTML=rows.map(r=>`<article class="row" data-id="${r.id}">${r.cover?'<img loading="lazy" alt="" src="'+esc(r.cover)+'">':''}<div class="grow"><b><a href="${esc(url(r))}" target="_blank" rel="noopener">${esc(titleOf(r))}</a></b><br><small>${esc([source(r),r.circle,r.author].filter(Boolean).join(' / '))}</small>
- <div class="row"><button data-op="price" title="${t('price')}">${r.price==null?t('setPrice'):yen(r.price)}</button><small class="grow">${r.price==null?'':money(r.price*r.qty)}</small><button data-op="minus" aria-label="${t('minus')}">−</button>${r.qty}<button data-op="plus" aria-label="${t('plus')}">+</button></div></div><button data-op="remove" aria-label="${t('remove')}" title="${t('remove')}">×</button></article>`).join('')||'<p>'+t('empty')+'<br><small>'+t('hint')+'</small></p>';
+ if(!$('section').hidden)renderRows(changedId&&state.cart[changedId]&&rowNodes.has(changedId)?rows:items(),changedId);
  for(const [b,p] of buttons){
- if(!b.isConnected){buttons.delete(b);continue}
+ if(changedId&&p.id!==changedId)continue;
+ if(!b.isConnected){buttons.delete(b);visibility?.unobserve(b);visibleButtons?.delete(b);continue}
  const saved=state.cart?.[p.id];
  const detail=b.classList.contains('meloncart-detail');
  const label=p.choose?t('choose')+' ↗':(saved?'✓ '+t(detail?'added':'saved'):'＋ '+t(detail?'add':'short'))+(rate()&&p.price!=null?' · '+money(saved?saved.price??p.price:p.price):'');
- b.lang=locale();
+ if(b.lang!==host.lang)b.lang=host.lang;
  if(b.textContent!==label)b.textContent=label;
+ if(b.classList.contains('mc-saved')!==!!saved){
+ b.classList.toggle('mc-saved',!!saved);
  b.style.background=saved?'#056854':'#edfaf3';b.style.color=saved?'white':'#056854';
  }
+ }
 }
-async function change(fn){
+// Apply only the changed row. Incoming events and local writes can describe
+// the same update, so skip identical echoes before touching the DOM.
+function applyValue(k,v){
+ if(k===key){
+ const {cart,...settings}=v||{};
+ const {cart:existing,...current}=state;
+ if(JSON.stringify(settings)===JSON.stringify(current))return;
+ state={...settings,cart:existing};
+ render();
+ }else if(k.startsWith(prefix)){
+ const id=k.slice(prefix.length);
+ if(JSON.stringify(state.cart[id]||null)===JSON.stringify(v||null))return;
+ if(v)state.cart[id]=v;else delete state.cart[id];
+ render(id);
+ }
+}
+async function change(fn,id){
  await navigator.locks.request(key,async()=>{
- const before=await read(),next=structuredClone(before);fn(next);
- await persist(before,next);
- state=await read();render();
+ const k=id?prefix+id:key;
+ const current=await getValue(k);
+ let next;
+ if(id){
+ const saved=current===undefined?state.cart[id]:current;
+ const partial={cart:{[id]:saved?{...saved}:undefined}};
+ fn(partial);
+ next=partial.cart[id]||null;
+ }else{
+ next=current||{};
+ fn(next);
+ }
+ await writeValue(k,next);
+ applyValue(k,next);
  });
 }
-async function sync(){state=await read();render()}
-if(gm)GM_addValueChangeListener(signal,(_,o,v,remote)=>{if(remote)sync()});
-else chrome.storage.onChanged.addListener((c,area)=>{if(area==='local'&&Object.keys(c).some(k=>k===key||k.startsWith(prefix)))sync()});
+if(gm)GM_addValueChangeListener(signal,async(_,o,v,remote)=>{
+ if(!remote)return;
+ if(v?.key)applyValue(v.key,await getValue(v.key));
+ else {state=await read();render()}
+});
+else chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=='local')return;
+ for(const [k,change] of Object.entries(changes)){
+ if(change&&Object.hasOwn(change,'newValue'))applyValue(k,change.newValue);
+ }
+});
 async function fetchRates(u){
  if(!gm)return chrome.runtime.sendMessage({type:'meloncart-rates',provider:u.includes('coinbase.com')?0:1});
  if(typeof GM_xmlhttpRequest==='function'){
@@ -397,7 +503,7 @@ async function refresh(force=false){
  }
  busy=false;render();
 }
-function openCart(show=true){$('section').hidden=!show;$('#toggle').hidden=show;layout();if(show)refresh()}
+function openCart(show=true){$('section').hidden=!show;$('#toggle').hidden=show;if(show){renderRows(items());refresh()}layout()}
 $('#toggle').onclick=()=>openCart();$('#close').onclick=()=>openCart(false);
 $('#refresh').onclick=()=>refresh(true);
 $('#language').onchange=e=>{const lang=e.target.value;change(s=>s.language=lang)};
@@ -409,9 +515,31 @@ $('#manual').onclick=()=>{
  if(v.trim()&&!(Number.isFinite(+v)&&+v>0))return alert(t('rateError'));
  change(s=>{s.manual??={};s.manual[c]=Number(v)/100});
 };
-$('main').onclick=e=>{
- const op=e.target.dataset.op;if(!op)return;
+$('main').onclick=async e=>{
+ const op=e.target.closest('button')?.dataset.op;if(!op)return;
  const id=e.target.closest('article').dataset.id;
+ const article=e.target.closest('article');
+ if(op==='note'){editNote(article,state.cart[id]);return}
+ if(op==='cancel'){endNote(e.target.closest('.editor'));return}
+ if(op==='saveNote'){
+ const editor=e.target.closest('.editor');
+ const input=editor.querySelector('textarea');
+ const note=input.value.trim();
+ input.readOnly=true;
+ editor.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+ await change(s=>{
+ const row=s.cart[id];if(!row)return;
+ if(note)row.note=note;else delete row.note;
+ },id);
+ endNote(editor);
+ }catch{
+ input.readOnly=false;
+ editor.querySelectorAll('button').forEach(b=>b.disabled=false);
+ editor.querySelector('[role=status]').textContent=t('saveError');
+ }
+ return;
+ }
  let value;
  if(op==='price'){
  value=prompt(t('pricePrompt'),state.cart[id].price??'');
@@ -422,35 +550,38 @@ $('main').onclick=e=>{
  if(op==='price')r.price=+value;
  if(op==='plus')r.qty++;
  if(op==='minus'&&r.qty>1)r.qty--;
- if(op==='remove')delete s.cart[id]});
+ if(op==='remove')delete s.cart[id]},id);
 };
 function download(content,ext){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff',content],{type:ext==='csv'?'text/csv;charset=utf-8':'text/plain;charset=utf-8'}));
  a.download='MelonCart-'+new Date().toISOString().slice(0,10)+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
 $('#copy').onclick=async()=>{
- const lines=items().map(r=>[titleOf(r)+' × '+r.qty,[source(r),r.circle,r.author].filter(Boolean).join(' / '),r.price==null?t('unpriced'):yen(r.price*r.qty)+' · '+money(r.price*r.qty),url(r)].filter(Boolean).join('\n')).join('\n\n')+'\n\n'+t('subtotal')+' '+$('#summary').textContent+' · '+$('#total').textContent;
+ const lines=items().map(r=>[titleOf(r)+' × '+r.qty,[source(r),r.circle,r.author].filter(Boolean).join(' / '),r.price==null?t('unpriced'):yen(r.price*r.qty)+' · '+money(r.price*r.qty),r.note?t('note')+' · '+r.note:'',url(r)].filter(Boolean).join('\n')).join('\n\n')+'\n\n'+t('subtotal')+' '+$('#summary').textContent+' · '+$('#total').textContent;
  try{await navigator.clipboard.writeText(lines);$('#copy').textContent=t('copied');setTimeout(()=>$('#copy').textContent=t('copy'),1800)}catch{download(lines,'txt')}
 };
 $('#csv').onclick=()=>{
  const quote=v=>'"'+String(v??'').replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"';
  const data=[t('columns').split('|'),
- ...items().map(r=>[r.code||r.id,r.title,r.circle,r.author,url(r),r.price,r.qty,r.price==null?'':r.price*r.qty,currency(),rate(),r.price!=null&&rate()?(r.price*r.qty*rate()).toFixed(2):'',r.cover,state.manual?.[currency()]?t('manual'):state.fx?.daily?'ExchangeRate-API':state.fx?'Coinbase':'',state.manual?.[currency()]||!state.fx?'':new Date(state.fx.daily||state.fx.at).toISOString(),source(r),variantOf(r)])];
+ ...items().map(r=>[r.code||r.id,r.title,r.circle,r.author,url(r),r.price,r.qty,r.price==null?'':r.price*r.qty,currency(),rate(),r.price!=null&&rate()?(r.price*r.qty*rate()).toFixed(2):'',r.cover,state.manual?.[currency()]?t('manual'):state.fx?.daily?'ExchangeRate-API':state.fx?'Coinbase':'',state.manual?.[currency()]||!state.fx?'':new Date(state.fx.daily||state.fx.at).toISOString(),source(r),variantOf(r),r.note||''])];
  download(data.map(row=>row.map(quote).join(',')).join('\r\n'),'csv');
 };
-function scan(){
- for(const box of document.querySelectorAll(selectors)){
+ const addTemplate=document.createElement('button');addTemplate.type='button';addTemplate.className='meloncart-add';
+ addTemplate.style.cssText='display:block;position:relative;z-index:3;max-width:100%;cursor:pointer;font:bold 12px/1.4 sans-serif;padding:6px 9px;border-radius:9px;border:1px solid #79b79e;margin:5px 0;height:auto;white-space:normal;background:#edfaf3;color:#056854';
+function scan(boxes=document.querySelectorAll(selectors)){
+ for(const box of boxes){
  const page=!external&&box.matches('.item-header')?box.closest('.item-page'):null;
  if(page?page.querySelector('.meloncart-detail'):box.querySelector('.meloncart-add'))continue;
  const p=external?shopProduct(box):product(box);if(!p)continue;
- const b=document.createElement('button');b.type='button';b.className='meloncart-add';
- b.style.cssText='display:block;position:relative;z-index:3;max-width:100%;cursor:pointer;font:bold 12px/1.4 sans-serif;padding:6px 9px;border-radius:9px;border:1px solid #79b79e;margin:5px 0;height:auto;white-space:normal';
+ const b=addTemplate.cloneNode(false);
  b.onclick=async e=>{e.preventDefault();e.stopPropagation();
  if(p.choose){window.open(p.link,'_blank','noopener');return}
  if(state.cart?.[p.id])return openCart();
- await change(s=>s.cart[p.id]??={...p,qty:1,time:Date.now()});
+ const full=external||page?p:product(box,true);
+ if(!full||full.id!==p.id)return;
+ await change(s=>s.cart[p.id]??={...full,qty:1,time:Date.now()},p.id);
  };
- buttons.set(b,p);
+ buttons.set(b,p);visibility?.observe(b);
  if(external){
  b.style.cssText+=';box-sizing:border-box;line-height:1.45;text-align:center;min-width:0;width:100%;overflow-wrap:anywhere';
  if(p.detail){
@@ -467,7 +598,7 @@ function scan(){
  const v=document.createElement('button');v.type='button';v.className='meloncart-view';
  v.style.cssText='display:none;width:100%;box-sizing:border-box;min-height:44px;margin:6px 0;border:0;border-radius:6px;background:#056854;color:white;font:bold 14px/1.4 sans-serif;cursor:pointer;text-align:center';
  v.onclick=e=>{e.stopPropagation();openCart()};
- b.after(v);
+ b.after(v);inlineView=v;
  scheduleLayout();
  }
  continue;
@@ -486,7 +617,7 @@ function scan(){
  view.type='button';view.className='meloncart-view';
  view.style.cssText='display:none;width:100%;box-sizing:border-box;min-height:44px;margin:8px 0 0;border:0;border-radius:6px;background:#056854;color:white;font:bold 14px/1.4 sans-serif;cursor:pointer;text-align:center';
  view.onclick=e=>{e.stopPropagation();openCart()};
- b.after(view);
+ b.after(view);inlineView=view;
  scheduleLayout();
  continue;
  }
@@ -496,11 +627,24 @@ function scan(){
 }
 scan();refresh();
 layout();
-let timer;
+// Only scan newly inserted product containers, once per animation frame.
+const pendingBoxes=new Set();
+let scanFrame=0;
 new MutationObserver(ms=>{
- if(external&&ms.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&!n.matches('.meloncart-add,.meloncart-view'))))scheduleLayout();
- if(ms.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches(selectors)||n.querySelector(selectors))))){
- clearTimeout(timer);timer=setTimeout(scan,220)}
+ for(const mutation of ms){
+ for(const n of mutation.addedNodes){
+ if(n.nodeType!==1||n.matches('.meloncart-add,.meloncart-view'))continue;
+ if(n.matches(selectors))pendingBoxes.add(n);
+ for(const box of n.querySelectorAll(selectors))pendingBoxes.add(box);
+ if(external)scheduleLayout();
+ }
+ }
+ if(pendingBoxes.size&&!scanFrame)scanFrame=requestAnimationFrame(()=>{
+ scanFrame=0;
+ const boxes=[...pendingBoxes].filter(box=>box.isConnected);
+ pendingBoxes.clear();
+ if(boxes.length)scan(boxes);
+ });
 }).observe(document.body,{childList:true,subtree:true});
 setInterval(()=>{if(!document.hidden)refresh()},300000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});

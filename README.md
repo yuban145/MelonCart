@@ -6,9 +6,24 @@
 
 **[下载 Chrome / Edge 扩展](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[下载油猴脚本](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [版本记录与附件](https://github.com/yuban145/MelonCart/releases)
 
+## 商品备注与语言包
+
+在清单中点「＋ 添加备注」，输入多行文字后点「保存」或按 Ctrl / ⌘ + Enter。点已有备注可修改，清空再保存即可删除，Esc 取消。每个商品和 BOOTH 规格分别保存。**复制清单、TXT 和 CSV 都包含已保存的备注**，分享前请检查内容。
+
+通用版可切换四种语言。扩展按需加载 `i18n/` 中的本地语言文件，油猴脚本在构建时内嵌翻译。下方单语言版只含指定的界面翻译，隐藏语言菜单。请选择一种安装。升级请沿用原扩展目录或原脚本，并先导出备份。
+
+面板首次打开显示前 12 件，接近底部时每次追加 24 件。合计和导出始终使用完整清单。改数量和备注只读取并写回对应商品。可用 `node test/bench.cjs` 运行模拟基准测试。
+
+| 单语言下载 | 扩展 | 油猴脚本 |
+| --- | --- | --- |
+| 简体中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.user.js) |
+| 繁體中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.user.js) |
+| English | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.user.js) |
+| 日本語 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.user.js) |
+
 ## 界面语言
 
-从 v1.3.0 起，扩展和油猴脚本都可以在瓜车面板右上角选择「跟随浏览器」、简体中文、繁體中文、English 或日本語。默认跟随浏览器，`zh-TW`、`zh-HK`、`zh-MO` 和 `zh-Hant` 使用繁体中文，`zh-CN`、`zh-SG` 和 `zh-Hans` 使用简体中文。未支持的语言使用英语，手动选择优先。选择会保存在本地并在四站共用。复制清单、CSV 表头和提示同步切换，商品原名和币种保持不变。更新扩展时请保留完整的 `_locales/` 目录。
+通用版扩展和油猴脚本都可以在瓜车面板右上角选择「跟随浏览器」、简体中文、繁體中文、English 或日本語。默认跟随浏览器，`zh-TW`、`zh-HK`、`zh-MO` 和 `zh-Hant` 使用繁体中文，`zh-CN`、`zh-SG` 和 `zh-Hans` 使用简体中文。未支持的语言使用英语，手动选择优先。选择会保存在本地并在四站共用。复制清单、CSV 表头和提示同步切换，商品原名和币种保持不变。更新扩展时请保留完整的 `_locales/` 目录。
 
 ## 支持范围
 
@@ -84,7 +99,7 @@
 
 「复制清单」使用 Clipboard API 写入名称、数量、社团、作者、金额、链接和合计。若剪贴板不可用，降级为下载 TXT。
 
-「导出 CSV」每款商品一行，共 16 列，包含商品编号、名称、社团/出版社、作者、商品链接、日元单价、数量、日元小计、币种、每日元汇率、换算小计、封面链接、汇率来源、时间、网站及规格。手动汇率没有在线时间戳。脚本对双引号做转义，对可能作为表格公式解析的前缀加单引号，写入 UTF-8 BOM，通过 Blob 在本地下载文件。
+「导出 CSV」每款商品一行，共 17 列，包含商品编号、名称、社团/出版社、作者、商品链接、日元单价、数量、日元小计、币种、每日元汇率、换算小计、封面链接、汇率来源、时间、网站、规格和备注。手动汇率没有在线时间戳。脚本对双引号做转义，对可能作为表格公式解析的前缀加单引号，写入 UTF-8 BOM，通过 Blob 在本地下载文件。
 
 ## 数据与权限
 
@@ -98,7 +113,7 @@
 ./build.ps1
 ```
 
-脚本比对两处版本号、检查 JS 语法，将扩展目录压缩到 `dist/MelonCart.zip`，并将同一份源码复制为 `dist/MelonCart.user.js`，最后打印 SHA-256。
+脚本比对两处版本号、检查 JS 语法，将扩展目录压缩到 `dist/MelonCart.zip`，并将代码和翻译合并为 `dist/MelonCart.user.js`，最后打印 SHA-256。
 
 **手动复测步骤**
 

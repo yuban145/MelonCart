@@ -6,9 +6,24 @@
 
 **[Chrome / Edge 拡張機能](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[Tampermonkey 用スクリプト](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [リリース一覧](https://github.com/yuban145/MelonCart/releases)
 
+## 商品メモと言語別の配布版
+
+「＋ メモを追加」から複数行のメモを入力し、「保存」または Ctrl / ⌘ + Enter で保存します。保存済みのメモを押すと編集できます。空欄で保存すると削除、Esc でキャンセルできます。BOOTH のバリエーションごとに別々のメモを残せます。**コピーしたリスト、TXT、CSV にも保存済みのメモが含まれます。** 共有前に内容をご確認ください。
+
+通常の拡張機能は必要な言語だけをローカルの `i18n/` から読み込みます。通常のスクリプトにはビルド時に 4 言語を組み込みます。下記の単一言語版には指定した画面言語のみを収録し、言語メニューを非表示にしています。いずれか 1 つを選び、更新前にリストを出力してから元のフォルダーまたはスクリプトを上書きしてください。
+
+パネルには最初に 12 件を表示し、下端に近づくたびに 24 件ずつ追加します。合計と出力には全件を使用します。数量やメモの変更時は対象商品のみ読み書きします。`node test/bench.cjs` で模擬ベンチマークを実行できます。
+
+| 言語別ダウンロード | 拡張機能 | スクリプト |
+| --- | --- | --- |
+| 简体中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.user.js) |
+| 繁體中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.user.js) |
+| English | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.user.js) |
+| 日本語 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.user.js) |
+
 ## 表示言語
 
-v1.3.0 以降は、両配布版ともカート右上のメニューから「ブラウザーに合わせる」、简体中文、繁體中文、English、日本語を選べます。初期設定ではブラウザーの言語を使い、未対応の言語の場合は英語で表示します。自動設定では `zh-TW`、`zh-HK`、`zh-MO`、`zh-Hant` は繁体字、`zh-CN`、`zh-SG`、`zh-Hans` は簡体字で表示します。手動で選んだ言語が優先されます。選択は端末に保存され、4 ショップで共通です。入力画面、コピーしたリスト、CSV の見出しも切り替わります。作品名や選択中の通貨は変わりません。拡張機能を更新する際は `_locales/` フォルダーも含めてください。
+多言語版では、カート右上のメニューから「ブラウザーに合わせる」、简体中文、繁體中文、English、日本語を選べます。初期設定ではブラウザーの言語を使い、未対応の言語の場合は英語で表示します。自動設定では `zh-TW`、`zh-HK`、`zh-MO`、`zh-Hant` は繁体字、`zh-CN`、`zh-SG`、`zh-Hans` は簡体字で表示します。手動で選んだ言語が優先されます。選択は端末に保存され、4 ショップで共通です。入力画面、コピーしたリスト、CSV の見出しも切り替わります。作品名や選択中の通貨は変わりません。拡張機能を更新する際は `_locales/` フォルダーも含めてください。
 
 ## インストールと更新
 
@@ -86,7 +101,7 @@ BOOTH の各ショップの商品リンクは BOOTH 本体の作品ページに�
 
 「リストをコピー」は作品名、バリエーション、ショップ、数量、サークル、作家、金額、リンク、合計をクリップボードにコピーします。Clipboard API が使用できない場合は TXT ファイルをダウンロードします。
 
-「CSV 出力」は商品・バリエーションごとに 1 行、全 16 列を出力します。列の順番は商品番号、作品名、サークル／出版社、作家、商品リンク、円単価、数量、円小計、通貨、1 円あたりのレート、換算小計、表紙リンク、レート提供元、取得日時、ショップ、バリエーションです。手入力時は取得日時が空欄になります。二重引用符をエスケープし、数式と解釈されるおそれのあるセルには先頭にアポストロフィを付けます。ファイルはブラウザー内で Blob として生成し、BOM 付き UTF-8 で保存します。
+「CSV 出力」は商品・バリエーションごとに 1 行、全 17 列を出力します。列の順番は商品番号、作品名、サークル／出版社、作家、商品リンク、円単価、数量、円小計、通貨、1 円あたりのレート、換算小計、表紙リンク、レート提供元、取得日時、ショップ、バリエーション、メモです。手入力時は取得日時が空欄になります。二重引用符をエスケープし、数式と解釈されるおそれのあるセルには先頭にアポストロフィを付けます。ファイルはブラウザー内で Blob として生成し、BOM 付き UTF-8 で保存します。
 
 ## データと権限
 

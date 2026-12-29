@@ -6,9 +6,24 @@
 
 **[下載 Chrome / Edge 擴充功能](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zip)** · **[下載 Tampermonkey 腳本](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.user.js)** · [版本紀錄與附件](https://github.com/yuban145/MelonCart/releases)
 
+## 商品備註與語言套件
+
+點選「＋ 新增備註」可輸入多行文字，再點「儲存」或按 Ctrl / ⌘ + Enter。點選現有備註可修改，清空後儲存即可刪除，Esc 取消。每件商品及 BOOTH 規格各自儲存。**複製清單、TXT 和 CSV 均包含已儲存的備註**，分享前請先確認內容。
+
+通用版可切換四種語言。擴充功能按需載入 `i18n/` 的本機語言檔，使用者腳本在建置時內嵌翻譯。下方各版本僅包含指定的介面語言，不顯示語言選單。請擇一安裝。更新前請先匯出備份，再沿用原資料夾或原腳本更新。
+
+首次開啟面板顯示前 12 件，捲動至接近底部時每次追加 24 件。合計與匯出使用完整清單。調整數量與備註時只讀寫該筆商品。可用 `node test/bench.cjs` 執行模擬效能測試。
+
+| 單一語言下載 | 擴充功能 | 使用者腳本 |
+| --- | --- | --- |
+| 简体中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh.user.js) |
+| 繁體中文 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.zh-Hant.user.js) |
+| English | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.en.user.js) |
+| 日本語 | [ZIP](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.zip) | [.user.js](https://github.com/yuban145/MelonCart/releases/latest/download/MelonCart.ja.user.js) |
+
 ## 介面語言
 
-從 v1.3.0 起，擴充功能和使用者腳本都能在瓜車面板右上角切換「跟隨瀏覽器」、简体中文、繁體中文、English 或日本語。
+通用版擴充功能和使用者腳本都能在瓜車面板右上角切換「跟隨瀏覽器」、简体中文、繁體中文、English 或日本語。
 
 - **臺灣與香港**的瀏覽器語言設為 `zh-TW` 或 `zh-HK` 時，預設顯示繁體中文。兩地共用繁體中文介面，匯率時間依地區格式顯示。`zh-MO` 和 `zh-Hant` 也使用繁體中文。
 - `zh-CN`、`zh-SG` 和 `zh-Hans` 使用簡體中文。未支援的語言顯示英文。
@@ -92,7 +107,7 @@ BOOTH 店舖連結統一指向主站商品頁，DLsite 手機版連結轉為桌�
 
 「複製清單」會透過 Clipboard API 複製作品名稱、規格、商店、數量、社團、作者、金額、連結及合計。若無法使用剪貼簿，會改為下載 TXT 檔。
 
-「匯出 CSV」每款商品或規格佔一列，共 16 欄，依序為商品編號、名稱、社團／出版社、作者、商品連結、日圓單價、數量、日圓小計、幣別、每日圓匯率、換算小計、封面連結、匯率來源、匯率時間、網站和規格。手動匯率沒有線上取得時間。程式會處理雙引號，在可能被試算表判定為公式的內容前加上單引號，再透過 Blob 在本機產生含 BOM 的 UTF-8 檔案。
+「匯出 CSV」每款商品或規格佔一列，共 17 欄，依序為商品編號、名稱、社團／出版社、作者、商品連結、日圓單價、數量、日圓小計、幣別、每日圓匯率、換算小計、封面連結、匯率來源、匯率時間、網站、規格和備註。手動匯率沒有線上取得時間。程式會處理雙引號，在可能被試算表判定為公式的內容前加上單引號，再透過 Blob 在本機產生含 BOM 的 UTF-8 檔案。
 
 ## 資料與權限
 
